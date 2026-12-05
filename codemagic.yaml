@@ -5,7 +5,7 @@ workflows:
     integrations:
       app_store_connect: reset66-key      # 在 Codemagic 的 Team integrations 建立的 App Store Connect API 金鑰名稱
     environment:
-      node: 22
+      node: 24
       xcode: latest
       ios_signing:
         distribution_type: app_store
