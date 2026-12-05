@@ -2,9 +2,8 @@
    coffee_30 超商咖啡 NT$30、coffee_90 咖啡店拿鐵 NT$90。可以重複買，不換任何功能。
    不需要後端：買到 → 記一杯到 localStorage → finishTransaction。
    App 中途被關掉的話，下次打開會從 getUnfinishedTransactions 找回來補記再 finish。
-   網頁版沒有商店：整張卡片不顯示。
-
-   測試用假商店：網址加 ?fakeStore=success（或 cancel / error / pending），?fakeStore=off 關掉。 */
+   網頁版沒有商店：整張卡片不顯示。拿不到商品價格的品項不顯示。
+   （開發時在電腦瀏覽器預覽用的假商店只在非 iOS 才有作用。） */
 (function () {
   'use strict';
   const ITEMS = {
@@ -30,7 +29,7 @@
   const CAP = window.Capacitor;
   const IOS = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform() && CAP.getPlatform() === 'ios');
   const NP = () => CAP && CAP.Plugins && CAP.Plugins.NativePurchases;
-  const fake = fakeMode();
+  const fake = IOS ? null : fakeMode();
   const prices = {};
   let available = false;
 
@@ -155,9 +154,11 @@
   thanksEl.addEventListener('click', (e) => { if (e.target === thanksEl || e.target.closest('.th-ok')) { thanksEl.hidden = true; clearInterval(anim); } });
 
   function render() {
-    card.hidden = !available;
+    const priced = Object.keys(prices).length > 0;
+    card.hidden = !available || !priced;
     card.querySelectorAll('button[data-id]').forEach((b) => {
-      b.querySelector('[data-price]').textContent = prices[b.dataset.id] || ('NT$' + ITEMS[b.dataset.id].amount);
+      b.hidden = !prices[b.dataset.id];
+      b.querySelector('[data-price]').textContent = prices[b.dataset.id] || '';
     });
     const t = tally(), n = (t.coffee_30 || 0) + (t.coffee_90 || 0);
     const mine = card.querySelector('.cf-mine');

@@ -71,6 +71,7 @@
     新竹縣: [121.05, 24.80], 苗栗縣: [120.85, 24.53], 臺中市: [120.68, 24.15], 彰化縣: [120.54, 24.05], 南投縣: [120.80, 23.90],
     雲林縣: [120.48, 23.70], 嘉義市: [120.45, 23.48], 嘉義縣: [120.45, 23.45], 臺南市: [120.22, 23.00], 高雄市: [120.32, 22.70],
     屏東縣: [120.55, 22.60], 宜蘭縣: [121.75, 24.70], 花蓮縣: [121.60, 23.95], 臺東縣: [121.12, 22.78], 澎湖縣: [119.58, 23.58],
+    連江縣: [119.95, 26.16], 金門縣: [118.38, 24.44],
   };
   const countyOf = (name, addr) => (addr || name || '').replace(/^台/, '臺').slice(0, 3);
   function posOf(name, addr) {
@@ -245,7 +246,7 @@
     });
     // 清單
     const total = shelters.reduce((n, s) => n + s.dogs.length, 0);
-    $('#mapCount').textContent = `${shelters.length} 個收容所・${total.toLocaleString()} 隻狗狗（點地圖上的小房子）`;
+    $('#mapCount').textContent = `${shelters.length} 個收容所・${total.toLocaleString()} 隻`;
     let html = '', last = '';
     shelters.forEach((s, i) => {
       if (s.county !== last) { html += `<div class="sl-county">${esc(s.county)}</div>`; last = s.county; }
@@ -319,7 +320,7 @@
       return d;
     });
     park.fx = []; park.press = null; park.toy = null;
-    { const b = $('#toyBtn'); if (b) b.disabled = false; }
+    toyBtnReset();
     cancelAnimationFrame(raf);
     let last = performance.now();
     const tick = (now) => {
@@ -523,13 +524,11 @@
     ball:    { rows: ['.ooo.', 'obaao', 'oaaco', 'oacco', '.ooo.'], col: { o: '#5a2a22', a: '#e0505f', b: '#ffd2d2', c: '#b8333f' } },
     bone:    { rows: ['oo.....oo', 'obooooobo', '.oaaaaao.', 'ocoooooco', 'oo.....oo'], col: { o: '#7a5a3a', a: '#fff6e2', b: '#fffdf8', c: '#e8d6b4' } },
     biscuit: { rows: ['.ooo.', 'oacao', 'oaaao', '.ooo.'], col: { o: '#6b4426', a: '#d9a05b', c: '#8a5a2e' } },
-    rope:    { rows: ['oo.......oo', 'aboooooooba', 'abcbcbcbcba', 'aboooooooba', 'oo.......oo'], col: { o: '#5a3a2a', a: '#3f8fd0', b: '#e0505f', c: '#fffdf8' } },
   };
   const TOY_INFO = {
-    ball: { name: '皮球', desc: '丟出去，牠們會搶著撿回來' },
-    bone: { name: '大骨頭', desc: '搶到的那隻會趴著慢慢啃' },
-    biscuit: { name: '狗餅乾', desc: '撒一把，大家一起吃' },
-    rope: { name: '拔河繩', desc: '兩隻會咬著繩子拔河' },
+    ball: { name: '皮球', desc: '丟出去讓牠們追' },
+    bone: { name: '大骨頭', desc: '搶到的慢慢啃' },
+    biscuit: { name: '狗餅乾', desc: '大家一起吃' },
   };
   function drawToy(g, kind, x, y, k = 1) {
     const A = TOY_ART[kind], w = A.rows[0].length, h = A.rows.length;
@@ -558,12 +557,13 @@
     const c = home();
     const T = park.toy = { kind, items: [], t: 0, max: kind === 'ball' ? 45 : 30, throws: 0, ready: 0 };
     if (kind === 'ball') { const it = dropItem('ball', c.x, c.y, 0); T.items.push(it); throwBall(it, null); }
-    else if (kind === 'bone' || kind === 'rope') { const p = inGrass(park.W / 2 + (Math.random() - 0.5) * 30, (park.top + park.H) / 2); T.items.push(dropItem(kind, p.x, p.y)); }
+    else if (kind === 'bone') { const p = inGrass(park.W / 2 + (Math.random() - 0.5) * 30, (park.top + park.H) / 2); T.items.push(dropItem(kind, p.x, p.y)); }
     else {
       const n = Math.min(8, Math.max(4, park.dogs.length));
       for (let i = 0; i < n; i++) { const p = inGrass(16 + Math.random() * (park.W - 32), park.top + 18 + Math.random() * (park.H - park.top - 30)); const it = dropItem('biscuit', p.x, p.y, 60 + i * 14); T.items.push(it); }
     }
-    $('#toyBtn').disabled = true;
+    $('#toyBtn').disabled = true; $('#toyBtn').textContent = '玩耍中…';
+    if (kind === 'ball' && !localStorage.getItem('wfh-ballTip')) { try { localStorage.setItem('wfh-ballTip', '1'); } catch {} setTimeout(() => window.WFH.helpers.toast('球撿回來後，點草地就能把球丟過去'), 600); }
     buzz();
   }
   function endToy(quiet) {
@@ -571,8 +571,9 @@
     park.toy.items.forEach((it) => { if (!it.gone && !quiet) puff(it.x, it.y); });
     park.dogs.forEach((d) => { if (d.state === 'toy') { if (quiet) rest(d); else { d.state = 'happy'; d.t = 1 + Math.random(); d.frame = 0; } } d.carry = null; });
     park.toy = null;
-    const b = $('#toyBtn'); if (b) b.disabled = false;
+    toyBtnReset();
   }
+  function toyBtnReset() { const b = $('#toyBtn'); if (b) { b.disabled = false; b.textContent = '給玩具'; } }
   // 從某隻狗嘴裡（或草地下方）丟出去，落點 tx,ty（沒給就隨機）
   function throwBall(it, at) {
     const T = park.toy, from = it.carrier ? it.carrier.mouthAt || { x: it.x, y: it.y } : { x: it.x, y: it.y };
@@ -627,51 +628,28 @@
         else if (T.ready > 3.5) throwBall(it, null);       // 沒有點草地就自己再丟一次
       }
       if (!it.carrier && landed(it) && !toyDogs.some((d) => d.job === 'chase') && T.t > 2) near(it.x, it.y, 2).forEach((d) => toyJob(d, 'chase', 12));
-    } else if (T.kind === 'bone' || T.kind === 'rope') {
+    } else if (T.kind === 'bone') {
       const it = T.items[0];
-      if (landed(it) && !T.started) { T.started = true; near(it.x, it.y, T.kind === 'rope' ? 2 : 4).forEach((d) => toyJob(d, 'chase', 15)); }
-      const holders = () => park.dogs.filter((d) => d.state === 'toy' && d.job === 'hold');
+      if (landed(it) && !T.started) { T.started = true; near(it.x, it.y, 4).forEach((d) => toyJob(d, 'chase', 15)); }
       toyDogs.forEach((d) => {
         if (d.job === 'chase') {
-          if (T.kind === 'bone' && it.carrier) { d.job = 'watch'; d.tx = it.carrier.x + (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 8); d.ty = it.carrier.y + (Math.random() - 0.5) * 10; return; }
-          const hs = T.kind === 'rope' ? holders() : [];
-          if (hs.length >= 2) { d.state = 'happy'; d.t = 1; return; }
-          if (hs.length === 1) {   // 第二隻跑到繩子另一頭
-            const a = hs[0], hw = (d.f.bbox.x1 - d.f.bbox.x0) / 2 + 1; d.tx = it.x + a.dir * hw; d.ty = a.y;
-            if (walkTo(d, dt, d.speed * 3)) { d.job = 'hold'; d.dir = -a.dir; d.x = d.tx; d.y = d.ty; buzz(); }
-            return;
-          }
+          if (it.carrier) { d.job = 'watch'; d.tx = it.carrier.x + (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 8); d.ty = it.carrier.y + (Math.random() - 0.5) * 10; return; }
           d.tx = it.x; d.ty = it.y; walkTo(d, dt, d.speed * 3);
           if (landed(it) && Math.hypot(d.x - it.x, d.y - it.y) < 6) {
-            if (T.kind === 'bone') { grabbed(d, it); d.job = 'carry'; const p = inGrass(d.x + (Math.random() < 0.5 ? -1 : 1) * 30, d.y + (Math.random() - 0.5) * 20); d.tx = p.x; d.ty = p.y; }
-            else { d.job = 'hold'; d.x = it.x - d.dir * ((d.f.bbox.x1 - d.f.bbox.x0) / 2 + 1); d.y = it.y; }
+            grabbed(d, it); d.job = 'carry'; const p = inGrass(d.x + (Math.random() < 0.5 ? -1 : 1) * 30, d.y + (Math.random() - 0.5) * 20); d.tx = p.x; d.ty = p.y;
           }
         } else if (d.job === 'carry') {
-          if (walkTo(d, dt, d.speed * 2)) { d.job = 'chew'; d.pose = 'lie'; d.chew = T.kind === 'bone' ? 12 : 6; }
+          if (walkTo(d, dt, d.speed * 2)) { d.job = 'chew'; d.pose = 'lie'; d.chew = 12; }
         } else if (d.job === 'chew') {
           d.chew -= dt; d.ft += dt; if (d.ft > 0.25) { d.ft = 0; d.frame = d.frame ? 0 : 1; if (Math.random() < 0.35 && d.mouthAt) crumbs(d.mouthAt.x, d.mouthAt.y); }
-          if (d.chew <= 0) { it.gone = true; puff(d.x, d.y); d.carry = null; d.state = 'smile'; d.t = 2; d.frame = 0; toyDogs.forEach((o) => { if (o !== d && o.state === 'toy') { o.state = 'happy'; o.t = 1; } }); park.toy = null; $('#toyBtn').disabled = false; }
+          if (d.chew <= 0) { it.gone = true; puff(d.x, d.y); d.carry = null; d.state = 'smile'; d.t = 2; d.frame = 0; toyDogs.forEach((o) => { if (o !== d && o.state === 'toy') { o.state = 'happy'; o.t = 1; } }); park.toy = null; toyBtnReset(); }
         } else if (d.job === 'watch') {
           if (walkTo(d, dt, d.speed * 1.5)) { d.pose = 'sit'; d.ft += dt; if (d.ft > 0.3) { d.ft = 0; d.frame = d.frame ? 0 : 1; } if (it.carrier) d.dir = it.carrier.x > d.x ? 1 : -1; }
         }
       });
-      const hs2 = T.kind === 'rope' && !T.won ? holders() : [];
-      if (hs2.length === 2) {   // 拔河：兩隻一前一後拉
-        T.tug = (T.tug || 0) + dt;
-        const [a, b] = hs2, s = Math.sin(T.tug * 7) * 2 + Math.sin(T.tug * 2.3) * 2;
-        it.x = (a.x + b.x) / 2 + s * 0.5;
-        a.x += (s - (a.lastS || 0)) * 0.6; b.x += (s - (a.lastS || 0)) * 0.6; a.lastS = s;
-        [a, b].forEach((d) => { d.ft += dt; if (d.ft > 0.12) { d.ft = 0; d.frame = d.frame ? 0 : 1; } });
-        if (Math.random() < dt * 4) puff(Math.random() < 0.5 ? a.x : b.x, a.y);
-        if (T.tug > 7) {   // 有一隻贏了，叼著繩子跑走
-          const win = Math.random() < 0.5 ? a : b, lose = win === a ? b : a;
-          grabbed(win, it); win.job = 'carry'; const p = inGrass(win.x + win.dir * -1 * 36, win.y + (Math.random() - 0.5) * 16); win.tx = p.x; win.ty = p.y;
-          lose.state = 'happy'; lose.t = 1.5; T.won = true;
-        }
-      }
     } else {   // 餅乾
       const left = T.items.filter((it) => !it.gone);
-      if (!left.length) { park.dogs.forEach((d) => { if (d.state === 'toy') { d.state = 'smile'; d.t = 1.6; d.frame = 0; } }); park.toy = null; $('#toyBtn').disabled = false; return; }
+      if (!left.length) { park.dogs.forEach((d) => { if (d.state === 'toy') { d.state = 'smile'; d.t = 1.6; d.frame = 0; } }); park.toy = null; toyBtnReset(); return; }
       park.dogs.filter(free).forEach((d) => {
         if (d.state === 'toy' && d.job === 'eat') {
           d.ft += dt; if (d.ft > 0.15) { d.ft = 0; d.frame = d.frame ? 0 : 1; }
@@ -700,7 +678,7 @@
     T.items.forEach((it) => {
       if (it.gone || it.carrier) return;
       if (!front) { g.fillStyle = '#6fae55'; const w = it.kind === 'biscuit' || it.kind === 'ball' ? 4 : 8; g.fillRect(Math.round(it.x - w / 2) + 1, Math.round(it.y) + 1, w, 1); }
-      if (front === it.z > 2) drawToy(g, it.kind, it.x, it.y - it.z - 2);
+      if (front === it.z > 2) drawToy(g, it.kind, it.x, it.y - it.z - 3, it.kind === 'bone' ? 1 : 2);
     });
   }
 
@@ -719,7 +697,6 @@
         if (d.job === 'chew') return w ? f.lieWag : f.lie;
         if (d.job === 'wait' || (d.job === 'watch' && d.pose === 'sit')) return w ? f.sitWag : f.sit;
         if (d.job === 'eat') return w ? f.wag : f.stand;
-        if (d.job === 'hold') return w ? f.step1 : f.step2;
         return [f.step1, f.stand, f.step2, f.stand][d.frame % 4];
       case 'run': case 'come': return d.frame % 2 ? f.run2 : f.run1;
       case 'smile': return w ? f.smileHappy : f.smile;
@@ -764,7 +741,7 @@
       if (d.dir > 0) g.drawImage(img, ox, oy);
       else { g.save(); g.translate(ox + DogSprite.W, oy); g.scale(-1, 1); g.drawImage(img, 0, 0); g.restore(); }
       { const m = mouthIn(img); d.mouthAt = { x: d.dir > 0 ? ox + m.x + 0.5 : ox + DogSprite.W - m.x - 0.5, y: oy + m.y }; }
-      if (d.carry) drawToy(g, d.carry, d.mouthAt.x + d.dir * (d.carry === 'ball' ? 1 : 0), d.mouthAt.y);
+      if (d.carry) drawToy(g, d.carry, d.mouthAt.x + d.dir * (d.carry === 'ball' ? 2 : 0), d.mouthAt.y, d.carry === 'bone' ? 1 : 2);
       if (window.WFH.isFav(d.a.animal_id)) {
         const hx = d.box.x + Math.round(d.box.w / 2) - 2, hy = d.box.y - 6;
         pat(g, HEART, hx, hy, '#e0505f');
@@ -855,7 +832,14 @@
     try { localStorage.setItem('wfh-parkMode', mode); } catch {}
     document.querySelectorAll('#parkSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     const isList = mode === 'list';
-    $('#parkCanvas').hidden = isList; $('#parkHint').hidden = isList; $('#parkList').hidden = !isList;
+    $('#parkCanvas').hidden = isList; $('#parkList').hidden = !isList;
+    // 第一次進狗園：說明卡；之後只在上方淡入一行「點狗狗看資料」，3 秒後消失
+    const hint = $('#parkHint'), tips = $('#parkTips');
+    clearTimeout(park.hintT); hint.hidden = true; hint.classList.remove('fade'); tips.hidden = true;
+    if (!isList) {
+      if (!localStorage.getItem('wfh-parkTips')) tips.hidden = false;
+      else { hint.hidden = false; park.hintT = setTimeout(() => { hint.classList.add('fade'); park.hintT = setTimeout(() => { hint.hidden = true; }, 700); }, 3000); }
+    }
     $('#toyBtn').hidden = isList; $('#toyTray').hidden = true;
     if (isList) endToy(true);
     if (isList) {
@@ -914,10 +898,16 @@
     $('#parkNext').addEventListener('click', () => { park.page++; fillPark(); });
     $('#parkSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && park && b.dataset.mode !== park.mode) setMode(b.dataset.mode); });
     $('#parkMore').addEventListener('click', moreList);
+    $('#parkTipsOk').addEventListener('click', () => { $('#parkTips').hidden = true; try { localStorage.setItem('wfh-parkTips', '1'); } catch {} });
+    $('#nearCard').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-near]'); if (!b) return;
+      if (b.dataset.near === 'find') findNear();
+      else { let s = null; try { s = JSON.parse(localStorage.getItem('wfh-near')); } catch {} if (s) openByName(s.name); }
+    });
     // 玩具盒
     const tray = $('#toyTray'), grid = $('#toyGrid');
     grid.innerHTML = Object.keys(TOY_INFO).map((k) => `<button class="toy" data-toy="${k}"><canvas width="66" height="36" class="px"></canvas><b>${TOY_INFO[k].name}</b><span>${TOY_INFO[k].desc}</span></button>`).join('');
-    grid.querySelectorAll('canvas').forEach((c) => { const k = c.parentElement.dataset.toy, g = c.getContext('2d'); drawToy(g, k, 33, 18, k === 'rope' || k === 'bone' ? 5 : 6); });
+    grid.querySelectorAll('canvas').forEach((c) => { const k = c.parentElement.dataset.toy, g = c.getContext('2d'); drawToy(g, k, 33, 18, k === 'bone' ? 5 : 6); });
     const ads = () => window.WFHAds;
     $('#toyBtn').addEventListener('click', () => {
       if (!park || park.toy) return;
@@ -931,7 +921,7 @@
       const r = ads() ? await ads().reward() : 'free';
       delete tray.dataset.busy; b.classList.remove('wait');
       const toast = window.WFH.helpers.toast;
-      if (r === 'ok' || r === 'free') { tray.hidden = true; startToy(b.dataset.toy); }
+      if (r === 'ok' || r === 'free' || r === 'noad') { tray.hidden = true; startToy(b.dataset.toy); }   // 沒有廣告可看時照樣給玩具
       else if (r === 'cancel') toast('要把廣告看完，才拿得到玩具喔');
       else toast('現在沒有廣告可以看，等一下再試試');
     });
@@ -996,5 +986,56 @@
   }
   function openByName(name) { ensureShelters(); const s = shelters.find((x) => x.name === name); if (s) openPark(s); }
   const hasShelter = (name) => { ensureShelters(); return shelters.some((x) => x.name === name); };
-  window.WFHMap = { render: renderMap, bind, isParkOpen: () => !!park, openSome, openByName, hasShelter };
+  // ================= 首頁：離你最近的收容所 =================
+  // 只有按下按鈕才問位置；位置只在手機上算距離，不上傳、不存（只記住算出來的收容所名稱）
+  const llOf = (s) => SHELTER_POS[s.name] || COUNTY_POS[s.county];
+  function km([lng1, lat1], [lng2, lat2]) {
+    const R = 6371, r = Math.PI / 180, dl = (lat2 - lat1) * r, dg = (lng2 - lng1) * r;
+    const a = Math.sin(dl / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dg / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(a));
+  }
+  let nearMsg = '';
+  function renderNear() {
+    const box = $('#nearCard'); if (!box) return;
+    ensureShelters();
+    let saved = null; try { saved = JSON.parse(localStorage.getItem('wfh-near') || 'null'); } catch {}
+    const s = saved && shelters.find((x) => x.name === saved.name);
+    const esc = window.WFH.helpers.esc;
+    if (s) {
+      box.innerHTML = `<span>${saved.far ? '你好像不在台灣，先帶你看狗狗最多的收容所' : '你附近的狗園' + (saved.km != null ? `・約 ${saved.km < 1 ? '1' : Math.round(saved.km)} 公里` : '')}</span>
+        <b>${esc(s.name)}</b><em>${s.dogs.length} 隻在這裡等家</em>
+        <div class="near-btns"><button class="near-go" data-near="go">進狗園看牠們 ›</button><button class="near-re" data-near="find">重新找</button></div>`;
+    } else {
+      box.innerHTML = `<span>你附近的狗園</span><b>用你的位置找最近的狗園</b>
+        <em>${nearMsg || '位置只在手機上計算，不會上傳。'}</em>
+        <div class="near-btns"><button class="near-go" data-near="find">找離我最近的 ›</button></div>`;
+    }
+  }
+  function getPos() {
+    const G = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation;
+    const opt = { enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60 * 1000 };
+    if (G) return G.getCurrentPosition(opt).then((p) => p.coords);
+    return new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('none')); navigator.geolocation.getCurrentPosition((p) => ok(p.coords), no, opt); });
+  }
+  async function findNear() {
+    const box = $('#nearCard');
+    box.querySelector('em').textContent = '正在找你的位置…';
+    try {
+      const c = await getPos(), me = [c.longitude, c.latitude];
+      ensureShelters();
+      const list = shelters.filter((s) => llOf(s)).map((s) => ({ s, d: km(me, llOf(s)) })).sort((a, b) => a.d - b.d);
+      const best = list.find((x) => !x.s.stale) || list[0];
+      if (!best) throw new Error('no shelters');
+      const far = best.d > 300;   // 不在台灣（例如在國外）
+      const pick = far ? shelters.filter((s) => !s.stale).sort((a, b) => b.dogs.length - a.dogs.length)[0] || best.s : best.s;
+      try { localStorage.setItem('wfh-near', JSON.stringify({ name: pick.name, km: far ? null : Math.round(best.d * 10) / 10, far })); } catch {}
+      nearMsg = '';
+    } catch (e) {
+      nearMsg = '沒有拿到位置。可以到 iPhone 設定 › 等一個家 › 位置 打開，或直接點地圖上的小房子。';
+      try { localStorage.removeItem('wfh-near'); } catch {}
+    }
+    renderNear();
+  }
+
+  window.WFHMap = { render: renderMap, bind, isParkOpen: () => !!park, openSome, openByName, hasShelter, renderNear };
 })();

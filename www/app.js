@@ -97,7 +97,7 @@
     const isMap = state.tab === 'map', isLost = state.tab === 'lost';
     $('#mapView').hidden = !isMap; $('#listView').hidden = isMap || isLost; $('#lostView').hidden = !isLost;
     $('#fArea').hidden = isMap; $('.filters').hidden = isLost; $('#empty').hidden = true;
-    if (isMap) { if (all.length) WFHMap.render(); return; }
+    if (isMap) { if (all.length) { WFHMap.render(); WFHMap.renderNear(); } return; }
     if (isLost) { if (window.WFHLost) WFHLost.show(); return; }
     let list;
     if (state.tab === 'fav') {
@@ -112,15 +112,14 @@
     if (state.sex) list = list.filter((a) => a.animal_sex === state.sex);
     const od = (a) => dayNum(a.animal_opendate) ?? -1;
     if (state.tab === 'new') list = list.filter(isNew).sort((a, b) => od(b) - od(a));
-    else if (state.tab === 'long') list = list.filter((a) => waited(a) != null && !recordStale(a) && !shelterStale(a)).sort((a, b) => od(a) - od(b));
     view = list; shown = 0;
     $('#grid').innerHTML = '';
     const n = list.length;
-    const label = { new: `隻是這 ${NEW_DAYS} 天剛來的，牠們可能還有點害怕`, long: '隻等得最久，最需要被看見（只列資料近期有更新的）', fav: '隻你放在心上的狗狗' }[state.tab];
+    const label = { new: `隻是這 ${NEW_DAYS} 天剛來的，牠們可能還有點害怕`, fav: '隻你放在心上的狗狗' }[state.tab];
     $('#count').textContent = `${n.toLocaleString()} ${label}`;
     const empty = $('#empty');
     empty.hidden = n > 0;
-    if (!n) empty.innerHTML = state.tab === 'fav' ? '還沒有收藏。<br>看到放不下的那一隻，點卡片右上角的愛心，牠有消息時會提醒你。' : '這個條件下沒有狗狗。<br>試試放寬地區或體型，也許牠就在隔壁縣市等你。';
+    if (!n) empty.innerHTML = state.tab === 'fav' ? '還沒有收藏。<br>點卡片右上角的 ♡，把放不下的那隻留在這裡。<br><button class="more" type="button" data-gopark>去狗園逛逛 ›</button>' : '這個條件下沒有狗狗。<br>試試放寬地區或體型，也許牠就在隔壁縣市等你。';
     more();
   }
 
@@ -178,21 +177,21 @@
       ['資料更新', a.animal_update || '未填'], ['收容所', a.shelter_name], ['地址', a.shelter_address || '未填'],
     ];
     $('#detail').innerHTML = `
-      <div class="hero"><canvas id="bigDog" class="px"></canvas><div class="note">像素形象依資料自動產生</div></div>
-      <div class="ruler" id="ruler"></div>
+      ${a.album_file ? `<div class="photo"><img src="${esc(a.album_file)}" alt="收容所提供的照片"><canvas id="bigDog" class="px dpix" aria-hidden="true"></canvas></div>`
+        : '<div class="hero"><canvas id="bigDog" class="px"></canvas><div class="note">收容所沒有提供照片・像素形象依資料自動產生</div></div>'}
       <div class="d-title">${esc(titleOf(a))}</div>
-      <p class="d-warm">${esc(warmLine(a))}</p>
       <div class="d-sub">${esc([area(a), SIZE[a.animal_bodytype], AGE[a.animal_age], SEX[a.animal_sex]].filter(Boolean).join('・'))}</div>
       ${warns.map((t) => `<div class="warn">${esc(t)}</div>`).join('')}
-      <div class="photo">${a.album_file ? `<img src="${esc(a.album_file)}" alt="收容所提供的照片" loading="lazy">` : '<div class="none">收容所沒有提供照片</div>'}</div>
-      ${a.animal_remark ? `<div class="remark">收容所備註：${esc(a.animal_remark)}</div>` : ''}
-      <table class="rows">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
       <div class="actions">
         ${tel ? `<a class="call" href="tel:${esc(tel)}">打電話確認</a>` : '<button disabled>沒有電話</button>'}
         <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.shelter_address || a.shelter_name)}" target="_blank" rel="noopener">地圖導航</a>
         <button class="fav${favs.has(a.animal_id) ? ' on' : ''}" id="favBtn">${favs.has(a.animal_id) ? '♥ 已收藏' : '♡ 收藏'}</button>
         ${!WFHMap.isParkOpen() && !a._gone && WFHMap.hasShelter(a.shelter_name) ? '<button class="topark" id="toParkBtn">到牠住的狗園看看 ›</button>' : ''}
       </div>
+      ${notYet(a) ? '' : `<p class="d-warm">${esc(warmLine(a))}</p>`}
+      ${a.animal_remark ? `<div class="remark">收容所備註：${esc(a.animal_remark)}</div>` : ''}
+      <div class="ruler" id="ruler"></div>
+      <table class="rows">${rows.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</table>
       <details class="think">
         <summary>帶牠回家之前，想一想</summary>
         <ul>
@@ -208,7 +207,7 @@
         <p>把牠分享給可能適合的朋友。多一個人看見，就多一次被帶回家的機會。</p>
         <button id="shareBtn" class="share">分享牠的資料</button>
       </div>`;
-    DogSprite.draw($('#bigDog'), a, 8);
+    DogSprite.draw($('#bigDog'), a, a.album_file ? 2 : 8);
     // 體型對照：同一隻狗畫成小、中、大，標出牠是哪一級
     const tr = DogSprite.traitsFor(a);
     Object.entries(DogSprite.SIZES).forEach(([k, z]) => {
@@ -220,7 +219,6 @@
       box.insertAdjacentHTML('beforeend', `<b>${z.label}</b><span>${z.kg.replace('約 ', '')}</span>`);
       $('#ruler').append(box);
     });
-    $('#ruler').insertAdjacentHTML('beforeend', '<p>收容所只登記大中小，沒有實際體重；公斤數為參考區間。</p>');
     const img = $('#detail .photo img');
     if (img) img.onerror = () => { img.parentElement.innerHTML = '<div class="none">照片載入失敗</div>'; };
     $('#favBtn').onclick = () => {
@@ -295,12 +293,24 @@
   $('#letterClose').addEventListener('click', () => { $('#letter').hidden = true; store.set('wfh-letterClosed', true); });
   $('#goLost').addEventListener('click', () => document.querySelector('.tabs button[data-tab="lost"]').click());
   $('#goPark').addEventListener('click', () => WFHMap.openSome());
+  $('#empty').addEventListener('click', (e) => { if (e.target.closest('[data-gopark]')) { document.querySelector('.tabs button[data-tab="map"]').click(); WFHMap.openSome(); } });
+  // 往下捲時只留分頁和篩選在上面；貼住頂端時讓出瀏海的空間
+  const bar = $('#bar');
+  const stick = () => bar.classList.toggle('stuck', bar.getBoundingClientRect().top <= 0.5);
+  window.addEventListener('scroll', stick, { passive: true }); stick();
   $('#toPark').addEventListener('click', () => { document.querySelector('.tabs button[data-tab="map"]').click(); WFHMap.openSome(); });
   $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDetail(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeDetail(); });
 
   // ---- 啟動 ----
-  DogSprite.draw($('#logoDog'), { body: 'medium', ear: 'erect', tail: 'curl', fluffy: false, shortSnout: false, pattern: 'solid', main: '黃', second: null, seed: 3 }, 2);
+  const LOGO = { body: 'medium', ear: 'erect', tail: 'curl', fluffy: false, shortSnout: false, pattern: 'solid', main: '黃', second: null, seed: 3 };
+  DogSprite.draw($('#logoDog'), LOGO, 2);
+  DogSprite.draw($('#spDog'), LOGO, 4);
+  // 開場畫面：至少停 0.6 秒，資料好了（或失敗）就淡出；最多等 8 秒
+  const t0 = Date.now();
+  const hideSplash = () => { const sp = $('#splash'); if (!sp || sp.classList.contains('out')) return;
+    setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }, Math.max(0, 600 - (Date.now() - t0))); };
+  setTimeout(hideSplash, 8000);
 
   load().then(({ list, from, fetched, error }) => {
     all = list;
@@ -332,9 +342,11 @@
     const ln = $('#letterN'); if (ln) ln.textContent = all.length.toLocaleString();
     if (window.WFHLost) WFHLost.ready();
     compute();
+    hideSplash();
   }).catch((e) => {
+    hideSplash();
     $('#stat').textContent = '資料載入失敗';
     const el = $('#empty'); el.hidden = false;
-    el.innerHTML = `暫時連不上農業部的資料（${esc(e.message)}）。<br>狗狗們還在，請確認網路後再打開一次。`;
+    el.innerHTML = `暫時連不上農業部的資料（${esc(e.message)}）。<br>狗狗們還在，請確認網路後再試一次。<br><button class="more" type="button" onclick="location.reload()">重新載入</button>`;
   });
 })();

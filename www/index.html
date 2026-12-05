@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f1e8">
+<meta name="theme-color" content="#fdf6ee">
 <title>等一個家</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="splash" class="splash" aria-hidden="true"><div class="sp-in"><div class="sp-dog"><canvas id="spDog" class="px"></canvas></div><div class="sp-t">等一個家</div><div class="sp-s">每一隻，都在等一個家人</div><div class="sp-dots"><i></i><i></i><i></i></div></div></div>
 <header class="top">
   <div class="brand">
     <canvas id="logoDog" class="px" aria-hidden="true"></canvas>
@@ -18,10 +19,11 @@
     </div>
   </div>
   <div id="since" class="since" hidden></div>
+</header>
+<div id="bar" class="bar">
   <nav class="tabs" role="tablist">
     <button data-tab="map" class="on">狗園</button>
     <button data-tab="new">新來的</button>
-    <button data-tab="long">待最久</button>
     <button data-tab="fav">收藏</button>
     <button data-tab="lost">找走失</button>
   </nav>
@@ -34,25 +36,21 @@
       <button data-v="CHILD">幼犬</button><button data-v="ADULT">成犬</button>
     </div>
     <div class="chips" id="fSex">
-      <button data-v="M">公</button><button data-v="F">母</button>
+      <button data-v="M">公犬</button><button data-v="F">母犬</button>
     </div>
   </div>
-</header>
+</div>
 
 <main>
   <section id="mapView">
-    <div id="letter" class="letter">
-      <button id="letterClose" class="letter-x" aria-label="收起">×</button>
-      <b>嗨，謝謝你來看看牠們。</b>
-      <p>今天全台收容所裡，有 <span id="letterN">好幾千</span> 隻狗狗在等家。牠們有的被丟下，有的走丟了，每一隻都值得一個好好的家。</p>
-      <p>不用急著今天決定。先認識牠們，打電話問問、去收容所看看牠，相處過再帶牠回家。</p>
-    </div>
-    <button id="goPark" class="park-cta" type="button"><span>點地圖上的小房子，就能走進那間收容所的狗園，跟牠們玩</span><b>帶我去一間狗園逛逛 ›</b></button>
-    <button id="goLost" class="lost-cta" type="button"><span>你的狗狗走失了嗎？</span><b>輸入特徵，幫你找收容所裡可能的牠 ›</b></button>
+    <div id="letter" class="letter"><button id="letterClose" class="letter-x" aria-label="收起">×</button>今天有 <b id="letterN">好幾千</b> 隻狗狗在等一個家 ♥</div>
+    <div id="nearCard" class="near"></div>
     <div id="mapCount" class="count">載入中…</div>
     <div class="mapwrap"><canvas id="twmap" class="px" aria-label="台灣收容所地圖"></canvas>
       <div id="pick" class="pick" hidden></div></div>
-    <p class="mapnote">小房子是收容所的大約位置；灰色表示資料超過 30 天沒更新。</p>
+    <p class="mapnote">點小房子進狗園・灰色表示資料超過 30 天沒更新</p>
+    <button id="goPark" class="park-cta" type="button"><b>隨便逛一間狗園 ›</b></button>
+    <button id="goLost" class="lost-cta" type="button"><span>你的狗狗走失了嗎？</span><b>幫你比對收容所裡可能的牠 ›</b></button>
     <div id="shelterList" class="shelters"></div>
   </section>
   <section id="listView" hidden>
@@ -67,10 +65,7 @@
 <div id="toast" class="toast" role="status" hidden></div>
 
 <footer class="foot">
-  <span class="foot-warm">每一次分享，都可能讓一隻狗狗多一次被看見的機會。</span><br>
-  資料來源：農業部「動物認領養」開放資料，每日更新。<br>
-  像素形象依毛色、體型、品種資料自動產生，實際長相請看照片。<br>
-  清單可能有已離開收容所的動物，前往前請先打電話確認。<br>
+  資料來源：農業部「動物認領養」開放資料・前往前請先打電話確認<br>
   <a href="privacy.html" style="color:inherit">隱私權政策</a>
 </footer>
 
@@ -83,7 +78,8 @@
   <div id="parkStale" class="park-warn" hidden>這個收容所的資料超過 30 天沒更新，有些狗狗可能已經不在了。</div>
   <div id="parkStage" class="park-stage">
     <canvas id="parkCanvas" class="px"></canvas>
-    <div id="parkHint" class="park-hint">點狗狗看資料・拖曳抱起來・長按摸摸・點草地叫牠們過來</div>
+    <div id="parkHint" class="park-hint" hidden>點狗狗看資料</div>
+    <div id="parkTips" class="park-tips" hidden><b>在狗園裡可以…</b><ul><li>點一下狗狗：看牠的資料</li><li>按住拖曳：把牠拎起來</li><li>長按不動：摸摸頭</li><li>點草地：叫牠們跑過來</li></ul><button id="parkTipsOk" class="pbtn call">知道了</button></div>
     <div id="parkList" class="park-list" hidden>
       <div id="parkGrid" class="grid"></div>
       <button id="parkMore" class="more" hidden>再多看 60 隻</button>
