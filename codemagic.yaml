@@ -1,0 +1,35 @@
+workflows:
+  ios-release:
+    name: 等一個家 iOS 上架
+    max_build_duration: 60
+    integrations:
+      app_store_connect: reset66-key      # 在 Codemagic 的 Team integrations 建立的 App Store Connect API 金鑰名稱
+    environment:
+      node: 22
+      xcode: latest
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: tw.waitforhome.app
+    scripts:
+      - name: 安裝套件
+        script: npm ci
+      - name: 同步網頁檔案到 iOS 專案
+        # ios 資料夾已經在 repo 裡（含隱私清單、只支援 iPhone／直向等設定），這裡只複製 www 進去
+        script: npx cap sync ios
+      - name: 套用簽章
+        script: xcode-project use-profiles
+      - name: 版本號
+        script: |
+          PBX=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' "s/MARKETING_VERSION = [^;]*;/MARKETING_VERSION = 1.0.0;/g" $PBX
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [^;]*;/CURRENT_PROJECT_VERSION = $(($BUILD_NUMBER + 1));/g" $PBX
+          grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION|PRODUCT_BUNDLE_IDENTIFIER|TARGETED_DEVICE_FAMILY" $PBX | sort | uniq -c
+      - name: 打包 IPA
+        # Capacitor 8 用 Swift Package Manager，沒有 .xcworkspace，直接指定 .xcodeproj
+        script: xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: false

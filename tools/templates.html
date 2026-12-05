@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>像素狗狗模板</title>
+<style>
+  body { margin: 0; padding: 20px; background: #fffdf8; font-family: "Microsoft JhengHei UI", "PingFang TC", sans-serif; color: #3b2f2a; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; border-bottom: 2px solid #3b2f2a; padding-bottom: 4px; }
+  p { margin: 0 0 8px; font-size: 13px; color: #7a6a60; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, 160px); gap: 10px; }
+  .cell { background: #f6f1e8; border: 2px solid #3b2f2a; border-radius: 4px; padding: 6px; text-align: center; font-size: 12px; line-height: 1.35; }
+  canvas { image-rendering: pixelated; display: block; margin: 0 auto 4px; }
+  .sub { color: #8a7a70; }
+</style>
+</head>
+<body>
+<h1>像素狗狗模板</h1>
+<p>規格見 畫風規格.md。每個格子 = 一組模板參數，36×32 像素放大 4 倍；所有格子比例尺相同，大小可以直接比。</p>
+<h2>體重 × 身形（黃色、立耳、捲尾）</h2><p>小型約 9 公斤以下、中型約 9～23 公斤、大型約 23 公斤以上（參考臺北市收容動物補助分級）。圖的邊長比例＝代表體重 6／16／30 公斤的立方根。</p><div class="grid" id="sizes"></div>
+<h2>耳朵（中型成犬）</h2><div class="grid" id="bodies"></div>
+<h2>尾巴（中型、立耳、黃色）</h2><div class="grid" id="tails"></div>
+<h2>毛色與花紋（中型、立耳）</h2><div class="grid" id="coats"></div>
+<h2>品種特例</h2><div class="grid" id="breeds"></div>
+<h2>今天的真實資料隨機 24 隻</h2><p id="realNote">載入中…</p><div class="grid" id="real"></div>
+<script src="../www/dogsprite.js"></script>
+<script>
+const D = window.DogSprite;
+const shapeName = { adult: '成犬', puppy: '幼犬', long: '長身短腳' };
+const earName = { erect: '立耳', semi: '半折耳', floppy: '垂耳', fluffy: '蓬毛垂耳' };
+const tailName = { curl: '捲尾', up: '上揚', down: '下垂', none: '短尾' };
+function cell(parent, traits, label, sub) {
+  const div = document.createElement('div'); div.className = 'cell';
+  const c = document.createElement('canvas'); D.draw(c, traits, 4);
+  div.append(c);
+  div.insertAdjacentHTML('beforeend', `<div>${label}</div>${sub ? `<div class="sub">${sub}</div>` : ''}`);
+  document.getElementById(parent).append(div);
+}
+const base = (o) => ({ shape: 'adult', size: 'MEDIUM', ear: 'erect', tail: 'curl', fluffy: false, shortSnout: false, pattern: 'solid', main: '黃', second: null, seed: 11, ...o });
+for (const sh of Object.keys(D.SHAPES)) for (const sz of Object.keys(D.SIZES))
+  cell('sizes', base({ shape: sh, size: sz }), `${D.SIZES[sz].label}${shapeName[sh]}`, D.SIZES[sz].kg);
+for (const e of Object.keys(D.EARS))
+  cell('bodies', base({ ear: e, fluffy: e === 'fluffy' }), earName[e]);
+for (const t of Object.keys(D.TAILS)) cell('tails', base({ tail: t }), tailName[t]);
+const colours = ['黑色', '黃色', '白色', '棕色', '咖啡色', '米色', '灰色', '黑白色', '黃白色', '棕白色', '黑黃色', '黑棕色', '黑灰色', '虎斑色', '黑虎斑色', '黃虎斑色', '虎斑白色', '花色', '花白色', '三花色'];
+colours.forEach((c, i) => cell('coats', { ...base({ seed: 100 + i }), ...D.parseColour(c) }, c));
+const breeds = [
+  ['柴犬', 'MEDIUM', 'ADULT', '黃色'], ['台灣犬', 'MEDIUM', 'ADULT', '黑色'], ['米格魯犬', 'SMALL', 'ADULT', '三花色'],
+  ['臘腸犬', 'SMALL', 'ADULT', '黑棕色'], ['威爾斯柯基犬', 'SMALL', 'ADULT', '黃白色'], ['貴賓犬', 'SMALL', 'ADULT', '咖啡色'],
+  ['瑪爾濟斯犬', 'SMALL', 'ADULT', '白色'], ['法國鬥牛犬', 'SMALL', 'ADULT', '虎斑色'], ['拉不拉多犬', 'BIG', 'ADULT', '黃色'],
+  ['哈士奇(西伯利亞雪橇犬)', 'BIG', 'ADULT', '黑白色'], ['比特犬', 'BIG', 'ADULT', '灰白色'], ['混種犬', 'MEDIUM', 'CHILD', '黑色'],
+];
+breeds.forEach(([v, b, a, c], i) => {
+  const animal = { animal_id: 500 + i, animal_Variety: v, animal_bodytype: b, animal_age: a, animal_colour: c };
+  cell('breeds', animal, v.replace(/\(.*\)/, ''), c);
+});
+fetch('https://data.moa.gov.tw/Service/OpenData/TransService.aspx?UnitId=QcbUEzN6E6DL&IsTransData=1&animal_kind=%E7%8B%97')
+  .then((r) => r.json()).then((list) => {
+    document.getElementById('realNote').textContent = `共 ${list.length} 隻，下面隨機抽 24 隻（依資料自動產生）`;
+    for (let i = 0; i < 24; i++) {
+      const a = list[Math.floor(Math.random() * list.length)];
+      const sz = { SMALL: '小', MEDIUM: '中', BIG: '大' }[a.animal_bodytype] || '';
+      cell('real', a, `${a.animal_Variety.trim()}・${sz}${a.animal_age === 'CHILD' ? '・幼' : ''}`, a.animal_colour);
+    }
+  }).catch((e) => { document.getElementById('realNote').textContent = '資料載入失敗：' + e.message; });
+</script>
+</body>
+</html>

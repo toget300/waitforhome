@@ -1,0 +1,18 @@
+{
+  "name": "waitforhome",
+  "version": "1.0.0",
+  "private": true,
+  "description": "等一個家：全台收容所狗狗的像素地圖與圖鑑（網頁版與 iOS App，Capacitor）",
+  "scripts": {
+    "serve": "python -X utf8 -m http.server 8795 --directory www",
+    "sync": "cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/ios": "^9.1.0",
+    "@capacitor/status-bar": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.0"
+  }
+}

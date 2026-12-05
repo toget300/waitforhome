@@ -1,0 +1,43 @@
+【App 名稱】等一個家（30 字以內，不能和別的 App 重複）
+【副標題】全台收容所狗狗像素地圖（30 字以內）
+【Bundle ID】tw.waitforhome.app　【SKU】waitforhome
+
+【宣傳文字】
+全台公立收容所約 6,000 隻狗狗正在等家。點開台灣地圖上的收容所，看牠們在像素狗園裡跑來跑去，找到喜歡的就打電話確認。
+
+【描述】
+全台公立收容所正在等家的狗狗，一張像素地圖看完。
+
+● 台灣地圖找收容所
+地圖上每間收容所都是一棟小房子，點進去就是那間收容所的狗園，資料每天更新。
+
+● 狗園和圖鑑
+在狗園裡看狗狗走來走去，或切到圖鑑整齊排列。每隻狗的像素形象依毛色、品種、體型畫成，大中小照體重比例縮放。
+
+● 新來的、待最久、收藏
+看最近 7 天新上架的、等最久的狗狗；收藏喜歡的，下次打開會告訴你有哪些新來的、收藏的哪隻已離開清單。
+
+● 誠實標示資料狀態
+資料很久沒更新的收容所會標灰色，公告期中的狗狗標「待領回期」，提醒你前往前先打電話確認。
+
+不用註冊，收藏只存在你的手機。資料來源：農業部動物認領養開放資料。
+
+【關鍵字】
+領養,認養,收容所,流浪狗,米克斯,狗狗,浪浪,動物之家,寵物,狗園,像素,地圖（逗號分隔、不加空格，總長 100 字元內）
+
+【類別】主要：生活風格　次要：參考
+【年齡分級】4+（問卷全部選「無」）
+【價格】免費
+【網址】
+隱私權政策：https://toget300.github.io/waitforhome-docs/privacy.html
+支援：https://toget300.github.io/waitforhome-docs/
+【版權】2026 Cheng lung Fu
+
+【App 隱私權】
+是否從此 App 收集資料：否，我們不會從此 App 收集資料（沒有分析、廣告、帳號、當機回報）
+
+【銷售範圍】
+建議先不選「中國大陸」（中國區需要 ICP 備案）
+
+【審核備註】（送審前再依 SKILL.md 第 7 步補完整）
+No login required. The app shows dogs currently available for adoption at Taiwan's public animal shelters, using the Ministry of Agriculture's open data (data.moa.gov.tw, downloaded once a day) and shelter photos from pet.gov.tw. Tap a house on the map to open that shelter's dog park; tap any dog for details, photo, and a button to call the shelter. Switch between "dog park" and "catalogue" at the bottom left. Favourites are stored only on the device. No ads, no accounts, no tracking, no in-app purchases.
