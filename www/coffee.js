@@ -158,5 +158,4 @@
 
   paintDog($('#cfDog'), DogSprite.frames(DOG).sit, 2);
   init().then(render);
-  window.WFHCoffee = { ITEMS, thanks };
 })();

@@ -3,7 +3,7 @@
 【Bundle ID】tw.waitforhome.app　【SKU】waitforhome
 
 【宣傳文字】
-狗狗走失了？一次搜尋全台公立收容所約 6,000 隻狗狗，找出可能是牠的那一隻。也能看離你最近的收容所，在像素收容所裡認識等家的狗狗。
+狗狗走失了？一次搜尋全台公立收容所數千隻狗狗，找出可能是牠的那一隻。也能看離你最近的收容所，在像素收容所裡認識等家的狗狗。
 
 【描述】
 搜尋走失寵物、找收容所領養狗狗，一個 App 搞定：全台公立收容所正在等家的狗狗，一張像素地圖看完。
@@ -12,7 +12,7 @@
 狗狗走丟了？輸入走失地點、日期、性別、體型、毛色和特徵，幫你從全台收容所裡找出可能是牠的狗狗，附上相似的理由。填過的條件會記住，之後新進收容所的狗狗會標「新出現」。
 
 ● 離你最近的收容所
-首頁直接告訴你最近的收容所和距離，點一下就進去看。位置只在手機上計算，不會上傳。
+按一下「找離我最近的」就告訴你最近的收容所和距離，再點一下就進去看。位置只在手機上計算，不會上傳。
 
 ● 台灣地圖找收容所領養
 地圖上每間公立收容所（動物之家）都是一棟小房子，點進去就看到那間收容所裡的狗狗，資料每天更新。
@@ -64,4 +64,4 @@
 建議先不選「中國大陸」（中國區需要 ICP 備案）
 
 【審核備註】（送審前再依 SKILL.md 第 7 步補完整）
-No login required. The app shows dogs currently available for adoption at Taiwan's public animal shelters, using the Ministry of Agriculture's open data (data.moa.gov.tw, downloaded once a day) and shelter photos from pet.gov.tw. Tap a house on the map to open that shelter's yard; tap any dog for details, photo, and a button to call the shelter. Switch between "園區" (yard) and "圖鑑" (catalogue) at the bottom left. Favourites are stored only on the device. "Find my lost dog" (top tab 找走失) matches the details you enter against shelter dogs, on the device only. A Google AdMob banner (non-personalised, no ATT prompt) sits at the bottom of the map and list screens. In a shelter yard, "給玩具" (Give a toy) lets the user choose to watch an optional rewarded ad (non-personalised) to drop one toy - ball, bone or biscuits - into the yard for one play session; if no ad is available the toy is given anyway, and nothing else depends on it. Shelter data is the Ministry of Agriculture's open data (Taiwan Government Open Data License), credited in the footer; this app is not made by or affiliated with any government agency. "Buy the author a coffee" (bottom of the map tab) offers two consumable in-app purchases, coffee_30 and coffee_90; they are tips to the developer, unlock nothing, and the app states they are not donations to shelters. On the home screen, "找離我最近的" (find the nearest) asks for location only when tapped; it is used on the device to pick the nearest shelter and is never sent or stored (outside Taiwan it shows the largest shelter instead). No accounts, no tracking.
+No login required. The app shows dogs currently available for adoption at Taiwan's public animal shelters, using the Ministry of Agriculture's open data (data.moa.gov.tw, downloaded once a day) and shelter photos from pet.gov.tw. Tap a house on the map to open that shelter's yard; tap any dog for details, photo, and a button to call the shelter. Switch between "園區" (yard) and "圖鑑" (catalogue) at the bottom left. Favourites are stored only on the device. "Find my lost dog" (top tab 找走失) matches the details you enter against shelter dogs, on the device only. A Google AdMob banner (non-personalised, no ATT prompt) sits at the bottom of the map and list screens. In a shelter yard, "給玩具" (Give a toy) lets the user choose to watch an optional rewarded ad (non-personalised) to drop one toy - ball, bone or biscuits - into the yard for one play session; if no ad is available the toy is given anyway, and nothing else depends on it. Shelter data is the Ministry of Agriculture's open data (Taiwan Government Open Data License v1.0), credited with the license and photo source in the footer of the map tab; this app is not made by or affiliated with any government agency. "Buy the author a coffee" (bottom of the map tab) offers two consumable in-app purchases, coffee_30 and coffee_90; they are tips to the developer, unlock nothing, and the app states they are not donations to shelters. On the home screen, "找離我最近的" (find the nearest) asks for location only when tapped; it is used on the device to pick the nearest shelter and is never sent or stored (outside Taiwan it shows the largest shelter instead). Gestures in a shelter yard (also explained on a tips card the first time a yard is opened): tap a dog for its details; press and drag to pick it up; press and hold still to pat its head; tap the grass to call the dogs over; "換一批" (next batch) shows the next group of dogs. There are no other hidden gestures or settings. If the coffee card is not visible, the products did not load from StoreKit; it appears once prices load. No accounts, no tracking.

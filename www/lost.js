@@ -25,7 +25,9 @@
   let shown = 0;
 
   const blank = () => ({ county: '', place: '', date: '', sex: '', size: '', age: '', colours: [], breed: '', marks: '' });
-  const daysAgo = (n) => { const d = new Date(Date.now() - n * 864e5); return d.toISOString().slice(0, 10); };
+  // 手機上的本地日期（台灣早上 8 點前用 toISOString 會變成前一天）
+  const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
 
   // 從使用者輸入抓出可以比對的地名：區鄉鎮、路街、其他兩字以上的詞
   function placeTokens(text) {
@@ -104,7 +106,7 @@
       .sort((x, y) => y.s - x.s || (y.inDay ?? 0) - (x.inDay ?? 0));
     // 標出「上次查之後才出現」的
     // 「上次查」= 前一天以前最後一次查到的清單；同一天重查不會把標記洗掉
-    const today = new Date().toISOString().slice(0, 10);
+    const today = ymd(new Date());
     const st = h.store.get('wfh-lostSeen2', null);
     const base = new Set(st ? (st.day === today ? st.base : st.ids) : []);
     results.forEach((r) => { r.fresh = base.size > 0 && !base.has(r.a.animal_id); });
@@ -167,7 +169,7 @@
   function fillForm() {
     const fm = $('#lostForm');
     ['county', 'place', 'date', 'breed', 'marks'].forEach((k) => { fm.elements[k].value = form[k] || ''; });
-    fm.elements.date.max = new Date().toISOString().slice(0, 10);
+    fm.elements.date.max = ymd(new Date());
     fm.querySelectorAll('.lchips').forEach((box) => {
       const k = box.dataset.k, v = form[k];
       box.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Array.isArray(v) ? v.includes(b.dataset.v) : v === b.dataset.v));
@@ -239,6 +241,5 @@
       // 之前查過的，自動用今天的資料重找一次
       if (H().store.get(KEY, null) && window.WFH.all().length) { search(); showResults(false); }
     },
-    _placeTokens: placeTokens,
   };
 })();
