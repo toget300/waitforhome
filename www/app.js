@@ -119,7 +119,7 @@
     $('#count').textContent = `${n.toLocaleString()} ${label}`;
     const empty = $('#empty');
     empty.hidden = n > 0;
-    if (!n) empty.innerHTML = state.tab === 'fav' ? '還沒有收藏。<br>點卡片右上角的 ♡，把放不下的那隻留在這裡。<br><button class="more" type="button" data-gopark>去狗園逛逛 ›</button>' : '這個條件下沒有狗狗。<br>試試放寬地區或體型，也許牠就在隔壁縣市等你。';
+    if (!n) empty.innerHTML = state.tab === 'fav' ? '還沒有收藏。<br>點卡片右上角的 ♡，把放不下的那隻留在這裡。<br><button class="more" type="button" data-gopark>去收容所逛逛 ›</button>' : '這個條件下沒有狗狗。<br>試試放寬地區或體型，也許牠就在隔壁縣市等你。';
     more();
   }
 
@@ -186,7 +186,7 @@
         ${tel ? `<a class="call" href="tel:${esc(tel)}">打電話確認</a>` : '<button disabled>沒有電話</button>'}
         <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.shelter_address || a.shelter_name)}" target="_blank" rel="noopener">地圖導航</a>
         <button class="fav${favs.has(a.animal_id) ? ' on' : ''}" id="favBtn">${favs.has(a.animal_id) ? '♥ 已收藏' : '♡ 收藏'}</button>
-        ${!WFHMap.isParkOpen() && !a._gone && WFHMap.hasShelter(a.shelter_name) ? '<button class="topark" id="toParkBtn">到牠住的狗園看看 ›</button>' : ''}
+        ${!WFHMap.isParkOpen() && !a._gone && WFHMap.hasShelter(a.shelter_name) ? '<button class="topark" id="toParkBtn">到牠住的收容所看看 ›</button>' : ''}
       </div>
       ${notYet(a) ? '' : `<p class="d-warm">${esc(warmLine(a))}</p>`}
       ${a.animal_remark ? `<div class="remark">收容所備註：${esc(a.animal_remark)}</div>` : ''}

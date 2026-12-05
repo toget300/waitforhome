@@ -22,7 +22,7 @@
 </header>
 <div id="bar" class="bar">
   <nav class="tabs" role="tablist">
-    <button data-tab="map" class="on">狗園</button>
+    <button data-tab="map" class="on">收容所</button>
     <button data-tab="new">新來的</button>
     <button data-tab="fav">收藏</button>
     <button data-tab="lost">找走失</button>
@@ -48,13 +48,13 @@
     <div id="mapCount" class="count">載入中…</div>
     <div class="mapwrap"><canvas id="twmap" class="px" aria-label="台灣收容所地圖"></canvas>
       <div id="pick" class="pick" hidden></div></div>
-    <p class="mapnote">點小房子進狗園・灰色表示資料超過 30 天沒更新</p>
-    <button id="goPark" class="park-cta" type="button"><b>隨便逛一間狗園 ›</b></button>
+    <p class="mapnote">點小房子進收容所・灰色表示資料超過 30 天沒更新</p>
+    <button id="goPark" class="park-cta" type="button"><b>隨便逛一間收容所 ›</b></button>
     <button id="goLost" class="lost-cta" type="button"><span>你的狗狗走失了嗎？</span><b>幫你比對收容所裡可能的牠 ›</b></button>
     <div id="shelterList" class="shelters"></div>
   </section>
   <section id="listView" hidden>
-    <button id="toPark" class="park-cta slim" type="button"><b>想看牠們跑跑跳跳？到狗園逛逛 ›</b></button>
+    <button id="toPark" class="park-cta slim" type="button"><b>想看牠們跑跑跳跳？到收容所逛逛 ›</b></button>
     <div id="count" class="count"></div>
     <div id="grid" class="grid"></div>
     <button id="more" class="more" hidden>再多看 60 隻</button>
@@ -79,7 +79,7 @@
   <div id="parkStage" class="park-stage">
     <canvas id="parkCanvas" class="px"></canvas>
     <div id="parkHint" class="park-hint" hidden>點狗狗看資料</div>
-    <div id="parkTips" class="park-tips" hidden><b>在狗園裡可以…</b><ul><li>點一下狗狗：看牠的資料</li><li>按住拖曳：把牠拎起來</li><li>長按不動：摸摸頭</li><li>點草地：叫牠們跑過來</li></ul><button id="parkTipsOk" class="pbtn call">知道了</button></div>
+    <div id="parkTips" class="park-tips" hidden><b>在收容所裡可以…</b><ul><li>點一下狗狗：看牠的資料</li><li>按住拖曳：把牠拎起來</li><li>長按不動：摸摸頭</li><li>點草地：叫牠們跑過來</li></ul><button id="parkTipsOk" class="pbtn call">知道了</button></div>
     <div id="parkList" class="park-list" hidden>
       <div id="parkGrid" class="grid"></div>
       <button id="parkMore" class="more" hidden>再多看 60 隻</button>
@@ -92,7 +92,7 @@
   </div>
   <div class="park-bottom">
     <div id="parkSeg" class="seg" role="tablist">
-      <button data-mode="park" class="on">狗園</button><button data-mode="list">圖鑑</button>
+      <button data-mode="park" class="on">園區</button><button data-mode="list">圖鑑</button>
     </div>
     <button id="toyBtn" class="pbtn toybtn">給玩具</button>
     <button id="parkNext" class="pbtn" hidden>換一批 ›</button>

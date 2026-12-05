@@ -135,6 +135,20 @@
     return { pattern: 'points', main: toks[0], second: toks[1] };
   }
 
+  // ---- 走路步伐 ----
+  // 腿短的狗一格跨 1 像素，其他 2 像素。著地的腳每一格往後退 amp，身體就要往前走 amp 才不會滑。
+  const strideOf = (B) => (FOOT - B.legTop >= 5 ? 2 : 1);
+  // ph 1～4：1 = A 組在前、B 組在後（兩組都著地）；2 = A 著地在中間、B 抬起往前擺；3 = A 在後、B 在前；4 = B 著地、A 抬起往前擺
+  function walkLegs(ph, amp) {
+    switch (ph) {
+      case 1: return { A: [amp, 0], B: [-amp, 0] };
+      case 2: return { A: [0, 0], B: [0, 1] };
+      case 3: return { A: [-amp, 0], B: [amp, 0] };
+      case 4: return { A: [0, 1], B: [0, 0] };
+      default: return { A: [0, 0], B: [0, 0] };
+    }
+  }
+
   // ---- 畫圖 ----
   function build(t) {
     const B = geom(t.shape, t.size);
@@ -260,8 +274,9 @@
     } else {
       // 站、走、衝
       const run = pose === 'run';
-      const far1 = run ? (ph === 1 ? [-3, 1] : [1, 1]) : [0, ph === 1 ? 1 : 0];
-      const far2 = run ? (ph === 1 ? [3, 1] : [-1, 1]) : [0, ph === 2 ? 1 : 0];
+      const W4 = walkLegs(ph, strideOf(B));
+      const far1 = run ? (ph === 1 ? [-3, 1] : [1, 1]) : W4.B;
+      const far2 = run ? (ph === 1 ? [3, 1] : [-1, 1]) : W4.A;
       legs(B.back + 2, true, far1[0], far1[1]);
       legs(B.front - 2, true, far2[0], far2[1]);
       ellipse(bx, by, brx, bry, 'body');
@@ -304,8 +319,9 @@
     // 近側腳
     if (pose === 'stand' || pose === 'run') {
       const run = pose === 'run';
-      const n1 = run ? (ph === 1 ? [-4, 0] : [2, 1]) : [0, ph === 2 ? 1 : 0];
-      const n2 = run ? (ph === 1 ? [4, 0] : [-2, 1]) : [0, ph === 1 ? 1 : 0];
+      const W4 = walkLegs(ph, strideOf(B));
+      const n1 = run ? (ph === 1 ? [-4, 0] : [2, 1]) : W4.A;
+      const n2 = run ? (ph === 1 ? [4, 0] : [-2, 1]) : W4.B;
       legs(B.back, false, n1[0], n1[1]);
       legs(B.front, false, n2[0], n2[1]);
     }
@@ -503,14 +519,14 @@
     };
     const stand = make({});
     return {
-      stand, step1: make({ phase: 1 }), step2: make({ phase: 2 }), wag: make({ wag: true }),
+      stand, step1: make({ phase: 1 }), step2: make({ phase: 2 }), step3: make({ phase: 3 }), step4: make({ phase: 4 }), wag: make({ wag: true }),
       run1: make({ pose: 'run', phase: 1, mouth: 'open' }), run2: make({ pose: 'run', phase: 2, mouth: 'open' }),
       sit: make({ pose: 'sit' }), sitWag: make({ pose: 'sit', wag: true }), sitBlink: make({ pose: 'sit', eyes: 'closed' }),
       lie: make({ pose: 'lie' }), lieWag: make({ pose: 'lie', wag: true }), sleep: make({ pose: 'lie', eyes: 'closed' }),
       smile: make({ pose: 'sit', face: 'front', mouth: 'open' }), smileHappy: make({ pose: 'sit', face: 'front', mouth: 'open', eyes: 'happy', wag: true }),
       wave1: make({ pose: 'sit', face: 'front', mouth: 'open', wave: 1 }), wave2: make({ pose: 'sit', face: 'front', mouth: 'open', wave: 2, wag: true }),
       hang: make({ pose: 'hang' }), hang1: make({ pose: 'hang', phase: 1 }), hang2: make({ pose: 'hang', wag: true, eyes: 'happy' }),
-      bbox: stand.bb, traits: t,
+      bbox: stand.bb, traits: t, stride: strideOf(geom(t.shape, t.size)),
     };
   }
 

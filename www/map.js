@@ -299,7 +299,7 @@
     cv.width = park.W; cv.height = park.H;
     cv.style.width = park.W * scale + 'px'; cv.style.height = park.H * scale + 'px';
     park.bg = drawPark(park.W, park.H, park.s.name);
-    park.top = 46; // 柵欄、樹、房子下面才是草地
+    park.top = GROUND - 2; // 柵欄、樹、收容所下面才是草地
   }
 
   function fillPark() {
@@ -351,7 +351,11 @@
     const v = speed * dt;
     d.x += (dx / dist) * Math.min(v, dist); d.y += (dy / dist) * Math.min(v, dist);
     if (Math.abs(dx) > 0.5) d.dir = dx > 0 ? 1 : -1;
-    d.ft += dt; if (d.ft > 0.14 * 14 / speed) { d.ft = 0; d.frame = (d.frame + 1) % 4; }
+    // 腳步對上位移：走路每格身體前進 stride 像素（著地的腳正好往後退這麼多）；跑步兩格一個跨步，約 6 像素一格
+    const run = speed > d.speed * 1.6, per = run ? 6 : (d.f && d.f.stride) || 2;
+    d.ft += Math.min(v, dist); if (d.ft >= per) { d.ft -= per; d.frame = (d.frame + 1) % 4; d.gx = d.x - (dx / dist) * d.ft; }
+    // 走路時畫面上的身體只在換腳的那一格往前，著地的腳就不會在草地上滑
+    if (!run && d.gx != null && Math.abs(d.gx - d.x) <= per + 0.5) d.wk = 1; else d.gx = null;
     return false;
   }
   function step(dt) {
@@ -697,11 +701,11 @@
         if (d.job === 'chew') return w ? f.lieWag : f.lie;
         if (d.job === 'wait' || (d.job === 'watch' && d.pose === 'sit')) return w ? f.sitWag : f.sit;
         if (d.job === 'eat') return w ? f.wag : f.stand;
-        return [f.step1, f.stand, f.step2, f.stand][d.frame % 4];
+        return [f.step1, f.step2, f.step3, f.step4][d.frame % 4];
       case 'run': case 'come': return d.frame % 2 ? f.run2 : f.run1;
       case 'smile': return w ? f.smileHappy : f.smile;
       case 'wave': return w ? f.wave2 : f.wave1;
-      default: return [f.step1, f.stand, f.step2, f.stand][d.frame % 4];
+      default: return [f.step1, f.step2, f.step3, f.step4][d.frame % 4];
     }
   }
   function paintPark() {
@@ -713,7 +717,8 @@
     sorted.forEach((d) => {
       const img = spriteOf(d), b = img.bb || d.f.bbox, a0 = d.f.bbox;
       const cx = (a0.x0 + a0.x1) / 2;
-      const ox = Math.round(d.x - cx), oy = Math.round(d.y - d.lift - DogSprite.FOOT);
+      const drawX = d.wk ? d.gx : d.x; d.wk = 0;
+      const ox = Math.round(drawX - cx), oy = Math.round(d.y - d.lift - DogSprite.FOOT);
       // 地面影子（往右偏 2px；抱起來時變小）
       const held = d.state === 'held' && d.B;
       const lift = held ? HANG : d.lift, sx0 = held ? d.B.x : d.x;
@@ -778,50 +783,157 @@
     }));
   }
 
-  // 狗園背景：上方柵欄、樹、小房子，下方草地
+  // 收容所背景：兩種場景（A 溫馨小屋、C 森林木屋），用收容所名字決定用哪一種和細節（顏色、左右、步道彎法、樹、池塘…），
+  // 同一間收容所每次進去都長一樣，不同收容所稍微不同。下方都是草地。
+  const GROUND = 54;   // 草地從這裡開始（柵欄底）
+  const strHash = (str) => { let h = 2166136261; for (const ch of String(str || '')) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const seeded = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   function drawPark(W, H, name) {
+    const seed = strHash(name), R = seeded(seed);
+    const pick = (arr) => arr[Math.floor(R() * arr.length)];
+    const so = seed % 997;   // 草地紋理也跟著收容所不同
+    const hs = (x, y) => hash(x + so, y + so * 3);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d');
     const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
     const rect = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
-    // 天空到遠山
-    rect(0, 0, W, 30, '#cfe9f0');
-    for (let x = 0; x < W; x++) { const h = 6 + Math.round(4 * Math.sin(x / 13) + 3 * Math.sin(x / 5.3)); rect(x, 30 - h, 1, h, '#9cc79a'); }
-    // 草地
-    rect(0, 30, W, H - 30, '#8ccf6e');
-    for (let y = 30; y < H; y++) for (let x = 0; x < W; x++) {
-      const r = hash(x, y);
-      if (r < 0.035) px(x, y, '#78bb5c'); else if (r < 0.05) px(x, y, '#a5dc84');
-    }
-    // 草叢
-    for (let i = 0; i < W * H / 600; i++) {
-      const x = Math.floor(hash(i, 7) * W), y = 50 + Math.floor(hash(i, 13) * (H - 54));
-      px(x, y, '#5fa149'); px(x + 2, y, '#5fa149'); px(x + 1, y - 1, '#5fa149');
-    }
-    // 小花
-    for (let i = 0; i < W * H / 1500; i++) {
-      const x = Math.floor(hash(i, 29) * W), y = 52 + Math.floor(hash(i, 31) * (H - 56));
-      const col = ['#ffffff', '#ffd84a', '#ff9fb0'][i % 3];
-      px(x, y, col); px(x - 1, y, col); px(x + 1, y, col); px(x, y - 1, col); px(x, y + 1, col); px(x, y, '#f0a020');
-    }
-    // 樹
-    for (let x = 10; x < W; x += 46) {
-      const tx = x + Math.floor(hash(x, 3) * 12);
-      rect(tx + 4, 24, 3, 10, '#7a4b31');
-      for (let y = 0; y < 16; y++) for (let i = 0; i < 16; i++) {
-        const d = Math.hypot(i - 7.5, y - 8);
-        if (d < 7.5) px(tx - 2 + i, 8 + y, d > 6.3 ? '#2f6b3a' : (i + y < 12 ? '#6fbf5a' : '#4f9a48'));
+    const disc = (cx, cy, r, col) => { for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) px(cx + x, cy + y, col); };
+    const oval = (cx, cy, rx, ry, col) => { for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) px(cx + x, cy + y, col); };
+    const INK = '#4a3a32';
+    const left = R() < 0.5;                       // 房子在左邊還是右邊
+    const forest = R() < 0.5;                     // A 溫馨小屋 或 C 森林木屋
+    const grass = (y0, cols, stripe) => { for (let y = y0; y < H; y++) for (let x = 0; x < W; x++) { const band = Math.floor((x + y * 0.35) / stripe) % 2; const r = hs(x, y); px(x, y, r < 0.03 ? cols[2] : r < 0.045 ? cols[3] : band ? cols[0] : cols[1]); } };
+    const tufts = (y0, col, skip) => { for (let i = 0; i < W * H / 520; i++) { const x = Math.floor(hs(i, 7) * W), y = y0 + Math.floor(hs(i, 13) * (H - y0 - 2)); if (skip(x, y)) continue; px(x, y, col); px(x + 2, y, col); px(x + 1, y - 1, col); } };
+    const flowers = (y0, skip, palette) => { for (let i = 0; i < W * H / 2600; i++) { const x0 = Math.floor(hs(i, 29) * W), y0b = y0 + Math.floor(hs(i, 31) * (H - y0 - 4)); if (skip(x0, y0b)) continue; const col = palette[i % palette.length]; for (let k = 0; k < 3; k++) { const x = x0 + Math.round((hs(i, 40 + k) - 0.5) * 8), y = y0b + Math.round((hs(i, 50 + k) - 0.5) * 5); px(x, y + 1, '#5fa149'); px(x, y, col); px(x - 1, y, col); px(x + 1, y, col); px(x, y - 1, col); px(x, y, '#f0a020'); } } };
+    const FLOWERS = pick([['#ffffff', '#ffd84a', '#ff9fb0'], ['#ffffff', '#c9b6ff', '#ffd84a'], ['#ff9fb0', '#ffffff', '#ffb36b'], ['#ffd84a', '#ffffff', '#9fd3ff']]);
+    const cloud = (cx, cy) => { [[0, 0, 4], [5, -2, 5], [11, 0, 4], [6, 1, 4]].forEach(([dx, dy, r]) => disc(cx + dx, cy + dy, r, '#ffffff')); rect(cx - 3, cy + 3, 18, 2, '#eef7fb'); };
+    // 腳掌招牌
+    const paw = (x, y, col) => { disc(x, y, 4, INK); disc(x, y, 3, '#fff7ec'); [[0, 1], [-1, 1], [1, 1], [0, 2], [-2, -1], [0, -2], [2, -1]].forEach(([dx, dy]) => px(x + dx, y + dy, col)); };
+
+    if (!forest) {
+      // ===== A 溫馨小屋 =====
+      const sky = ['#bfe3f1', '#c8e8f3', '#d3edf4', '#def1f2', '#e8f3ec'];
+      for (let y = 0; y < 40; y++) rect(0, y, W, 1, sky[Math.min(sky.length - 1, Math.floor(y / 8))]);
+      for (let k = 0; k < 3; k++) cloud(Math.round(R() * (W - 16)), 4 + Math.round(R() * 12));
+      const ph = R() * 6;
+      for (let x = 0; x < W; x++) {
+        const h1 = 11 + Math.round(4 * Math.sin(x / 17 + ph) + 2 * Math.sin(x / 7.1));
+        rect(x, 40 - h1, 1, h1, '#b9dcb0');
+        const h2 = 6 + Math.round(3 * Math.sin(x / 11 + 2 + ph) + 2 * Math.sin(x / 4.7));
+        rect(x, 42 - h2, 1, h2 + 2, '#a3cf96');
       }
+      grass(40, ['#8fd070', '#89ca69', '#7fc061', '#a8de88'], 16 + Math.floor(R() * 8));
+      const bw = 56 + Math.floor(R() * 10), bx = left ? 5 : W - 5 - bw, wallTop = 28, base = GROUND - 2;
+      const doorX = bx + Math.floor(bw / 2) + (R() < 0.5 ? -8 : 8);
+      // 步道
+      const amp = 12 + R() * 14, pph = R() * 6, drift = (left ? 1 : -1) * (0.05 + R() * 0.12);
+      const pathX = (y) => doorX + Math.round(Math.sin((y - GROUND) / (30 + amp) + pph) * amp - Math.sin(pph) * amp + (y - GROUND) * drift);
+      const PATH = pick([['#ecdcb4', '#d9c08f', '#d6bf92'], ['#e6dccb', '#cbbda4', '#d8ccb6'], ['#f0d6b0', '#d9b48a', '#e0c29a']]);
+      for (let y = GROUND - 2; y < H; y++) {
+        const cx = pathX(y), w = 7 + Math.min(4, Math.floor((y - GROUND) / 30));
+        for (let x = cx - w; x <= cx + w; x++) px(x, y, x === cx - w || x === cx + w ? PATH[1] : hs(x, y + 999) < 0.06 ? PATH[2] : PATH[0]);
+        if (hs(cx, y) < 0.08) px(cx + Math.round((hs(y, cx) - 0.5) * w), y, '#c9ad7b');
+      }
+      // 樹（房子另一側）
+      const tree = (tx, ty, r) => {
+        rect(tx - 1, ty, 3, GROUND - ty - 4, '#7a4b31'); rect(tx + 1, ty, 1, GROUND - ty - 4, '#5e3a25');
+        disc(tx, ty - r + 2, r + 1, '#2f6b3a'); disc(tx, ty - r + 2, r, '#4f9a48');
+        disc(tx - 2, ty - r, r - 2, '#62ad52'); disc(tx - 3, ty - r - 1, Math.max(1, r - 5), '#7cc463');
+      };
+      const gap = 32 + Math.floor(R() * 14);
+      const tFrom = left ? bx + bw + 14 : 10, tTo = left ? W - 6 : bx - 12;
+      for (let x = tFrom + Math.floor(R() * 10); x < tTo; x += gap) tree(x, 30 + Math.floor(R() * 4), 7 + Math.floor(R() * 4));
+      // 房子
+      const WALL = pick(['#fbf0dc', '#fde9e4', '#f1f5e6', '#fff6d8']);
+      const ROOF = pick([['#e8694c', '#d9573f'], ['#6a9fcf', '#5a8fc0'], ['#7aa860', '#6a9850'], ['#c27a4a', '#a8683c'], ['#e88aa0', '#d4768c']]);
+      const AWN = pick(['#ec8456', '#5b8fd6', '#7fc59a', '#e88aa0', '#f2b84b']);
+      rect(bx, wallTop, bw, base - wallTop, WALL);
+      for (let y = wallTop + 3; y < base; y += 4) rect(bx + 1, y, bw - 2, 1, 'rgba(160,120,70,.10)');
+      rect(bx, base - 4, bw, 4, '#c98e5a'); rect(bx, base - 4, bw, 1, '#a8703f');
+      rect(bx, wallTop, 1, base - wallTop, INK); rect(bx + bw - 1, wallTop, 1, base - wallTop, INK); rect(bx, base - 1, bw, 1, INK);
+      for (let i = 0; i < 12; i++) { const x0 = bx - 4 + i, w = bw + 8 - 2 * i; rect(x0, wallTop - 1 - i, w, 1, ROOF[i % 3 === 2 ? 1 : 0]); px(x0, wallTop - 1 - i, INK); px(x0 + w - 1, wallTop - 1 - i, INK); }
+      rect(bx - 4, wallTop, bw + 8, 1, INK); rect(bx + 8, wallTop - 12, bw - 16, 1, INK);
+      rect(bx - 3, wallTop + 1, bw + 6, 1, 'rgba(120,80,40,.15)');
+      if (R() < 0.7) { const cx = left ? bx + bw - 14 : bx + 9; rect(cx, wallTop - 14, 5, 6, '#c98e5a'); rect(cx, wallTop - 14, 5, 1, INK); }
+      const dx = doorX - 5;
+      rect(dx, base - 15, 11, 14, '#9a6440'); rect(dx + 1, base - 14, 9, 13, '#b97a4e'); rect(dx + 5, base - 14, 1, 13, '#9a6440'); px(dx + 7, base - 8, '#f7cf6a');
+      for (let i = 0; i < 15; i++) rect(dx - 2 + i, base - 19, 1, 3, i % 4 < 2 ? AWN : '#fff7ec');
+      paw(doorX, wallTop + 3, AWN);
+      const wins = [bx + 5, bx + bw - 15].filter((wx) => Math.abs(wx + 5 - doorX) > 12);
+      if (bw > 60 && Math.abs(bx + bw / 2 - doorX) > 4) wins.push(Math.round(doorX < bx + bw / 2 ? doorX + 10 : doorX - 20));
+      wins.forEach((wx) => {
+        const wy = base - 16;
+        rect(wx, wy, 10, 8, INK); rect(wx + 1, wy + 1, 8, 6, '#9fd3e6'); rect(wx + 1, wy + 1, 3, 2, '#d8f0f8');
+        rect(wx + 5, wy + 1, 1, 6, WALL); rect(wx + 1, wy + 4, 8, 1, WALL);
+        rect(wx - 1, wy + 8, 12, 3, '#c98e5a'); rect(wx - 1, wy + 8, 12, 1, '#a8703f');
+        for (let i = 0; i < 5; i++) { px(wx + 1 + i * 2, wy + 7, FLOWERS[i % 3]); px(wx + i * 2, wy + 8, '#5fa149'); }
+      });
+      // 白柵欄
+      const fenceY = GROUND - 12, FENCE = pick([['#fffaf1', '#e6dccd', '#f3eadb'], ['#f4e3c8', '#d9c3a0', '#e9d5b3']]);
+      for (let x = 0; x < W; x += 5) { if (x + 3 > bx - 1 && x < bx + bw + 1) continue; rect(x, fenceY + 1, 3, 11, FENCE[0]); px(x + 1, fenceY, FENCE[0]); rect(x + 2, fenceY + 1, 1, 11, FENCE[1]); }
+      [fenceY + 3, fenceY + 8].forEach((y) => { if (bx > 1) rect(0, y, bx - 1, 2, FENCE[2]); rect(bx + bw + 1, y, Math.max(0, W - bx - bw - 1), 2, FENCE[2]); });
+      // 樹叢
+      const bFrom = left ? bx + bw + 6 : 2, bTo = left ? W : bx - 6;
+      for (let x = bFrom; x < bTo; x += 20 + Math.floor(R() * 8)) {
+        const r = 4 + Math.floor(R() * 2), cx = x + Math.floor(R() * 6);
+        disc(cx, GROUND - 3, r + 1, '#3f8240'); disc(cx, GROUND - 3, r, '#5aa64c'); disc(cx - 1, GROUND - 4, r - 2, '#78c063');
+        if (R() < 0.6) { px(cx + 1, GROUND - 5, FLOWERS[0]); px(cx - 2, GROUND - 2, FLOWERS[1]); }
+      }
+      rect(0, GROUND, W, 1, '#7dbd5f');
+      // 小狗屋＋水碗（房子另一側；有些收容所沒有）
+      if (R() < 0.8) {
+        const kx = left ? W - 30 - Math.floor(R() * 20) : 14 + Math.floor(R() * 20), ky = GROUND + 4 + Math.floor(R() * 8);
+        const KR = pick(['#5b8fd6', '#e8694c', '#7fc59a', '#f2b84b']);
+        rect(kx, ky + 6, 20, 12, '#e7b77a'); rect(kx, ky + 6, 20, 1, INK); rect(kx, ky + 6, 1, 12, INK); rect(kx + 19, ky + 6, 1, 12, INK); rect(kx, ky + 17, 20, 1, INK);
+        for (let i = 0; i < 8; i++) { rect(kx - 2 + i, ky + 6 - i, 24 - 2 * i, 1, i === 7 ? INK : KR); px(kx - 2 + i, ky + 6 - i, INK); px(kx + 21 - i, ky + 6 - i, INK); }
+        disc(kx + 10, ky + 13, 4, '#5a3b2a'); rect(kx + 6, ky + 13, 9, 4, '#5a3b2a'); rect(kx + 1, ky + 18, 20, 1, '#79b95c');
+        const wx = left ? kx - 10 : kx + 23, wy = ky + 15;
+        rect(wx, wy, 7, 3, '#5b8fd6'); rect(wx + 1, wy, 5, 1, '#9fd3e6'); rect(wx, wy + 3, 7, 1, '#3f6fb0'); rect(wx + 1, wy + 4, 6, 1, '#79b95c');
+      }
+      const off = (x, y) => Math.abs(x - pathX(y)) < 12;
+      tufts(GROUND + 6, '#5fa149', off); flowers(GROUND + 10, off, FLOWERS);
+    } else {
+      // ===== C 森林木屋 =====
+      const sky = ['#bfe0ea', '#cde8ec', '#dcefe9'];
+      for (let y = 0; y < 40; y++) rect(0, y, W, 1, sky[Math.min(2, Math.floor(y / 13))]);
+      if (R() < 0.7) cloud(Math.round(R() * (W - 16)), 4 + Math.round(R() * 6));
+      const pine = (x, base, h, dark) => { rect(x, base - 4, 2, 4, '#6b4128'); for (let i = 0; i < h; i++) { const w = Math.round((i / h) * h * 0.42) + 1; rect(x + 1 - w, base - 4 - h + i, w * 2, 1, (i % 4 === 0) ? (dark ? '#2b5d3a' : '#3f7d4a') : (dark ? '#356d43' : '#4c9556')); } };
+      const dense = 9 + Math.floor(R() * 6);
+      for (let x = -4; x < W; x += dense) pine(x + Math.floor(R() * 6), 44, 18 + Math.floor(R() * 14), true);
+      for (let x = 2; x < W; x += dense + 6) pine(x + Math.floor(R() * 8), 50, 16 + Math.floor(R() * 10), false);
+      grass(46, ['#8fcd6c', '#88c665', '#79b95a', '#a9da86'], 18 + Math.floor(R() * 6));
+      // 木屋
+      const hw = 52 + Math.floor(R() * 10), hx = left ? 6 : W - 6 - hw, top = 26, base = GROUND - 2;
+      const LOG = pick([['#b77a48', '#8d5a33', '#d39a62'], ['#c48a56', '#9a6640', '#deaa74'], ['#a86c40', '#7e4f2c', '#c78d5c']]);
+      const ROOF = pick([['#6e8f4a', '#5f8040'], ['#b4553f', '#9e4734'], ['#4f6f8f', '#43607d'], ['#8a6a4a', '#765a3e']]);
+      for (let y = top; y < base; y += 3) { rect(hx, y, hw, 3, LOG[0]); rect(hx, y + 2, hw, 1, LOG[1]); px(hx, y + 1, LOG[2]); px(hx + hw - 1, y + 1, LOG[2]); }
+      for (let i = 0; i < 13; i++) rect(hx - 4 + i, top - 1 - i, hw + 8 - 2 * i, 1, ROOF[i % 2]);
+      rect(hx - 4, top - 1, hw + 8, 1, INK);
+      const doorX = hx + Math.floor(hw / 2) + (R() < 0.5 ? -6 : 6);
+      rect(doorX - 6, base - 15, 12, 15, INK); rect(doorX - 5, base - 14, 10, 14, '#7a4b31'); px(doorX + 3, base - 7, '#f7cf6a');
+      [hx + 5, hx + hw - 15].filter((wx) => Math.abs(wx + 5 - doorX) > 12).forEach((wx) => { rect(wx, base - 15, 10, 9, INK); rect(wx + 1, base - 14, 8, 7, '#fff0b8'); rect(wx + 5, base - 14, 1, 7, INK); rect(wx + 1, base - 11, 8, 1, INK); });
+      paw(doorX, top + 2, pick(['#ec8456', '#e88aa0', '#5b8fd6']));
+      if (R() < 0.6) { const lx = left ? hx + hw + 3 : hx - 9; for (let k = 0; k < 3; k++) { rect(lx, base - 3 - k * 3, 7, 3, LOG[k % 2 ? 1 : 0]); px(lx + 6, base - 2 - k * 3, LOG[2]); } }   // 柴堆
+      // 原木欄杆
+      const fy = GROUND - 10;
+      const fFrom = left ? hx + hw + 2 : 0, fTo = left ? W : hx - 2;
+      for (let x = fFrom + 2; x < fTo; x += 14) { rect(x, fy, 3, 10, '#9a6440'); rect(x, fy, 3, 1, '#c98e5a'); }
+      rect(fFrom, fy + 2, fTo - fFrom, 2, LOG[0]); rect(fFrom, fy + 6, fTo - fFrom, 2, LOG[0]);
+      rect(0, GROUND, W, 1, '#79b95a');
+      // 池塘（大小、位置每間不同）
+      const prx = 22 + Math.floor(R() * 12), pry = 9 + Math.floor(R() * 5);
+      const pcx = left ? Math.round(W * (0.62 + R() * 0.16)) : Math.round(W * (0.22 + R() * 0.16)), pcy = GROUND + 60 + Math.floor(R() * (H - GROUND - 120));
+      oval(pcx, pcy, prx + 2, pry + 2, '#c8b38c'); oval(pcx, pcy, prx, pry, '#6fb6d8'); oval(pcx - 4, pcy - 2, prx - 8, Math.max(2, pry - 5), '#8ccbe6');
+      rect(pcx - 12, pcy - 3, 6, 1, '#e6f6fb'); rect(pcx + 6, pcy + 2, 5, 1, '#e6f6fb');
+      if (R() < 0.7) { oval(pcx + Math.round(prx / 2), pcy + 3, 4, 2, '#5da84c'); px(pcx + Math.round(prx / 2), pcy + 2, '#ff9fb0'); }
+      [[-prx - 2, -pry + 1], [prx - 2, pry - 1], [-prx + 4, pry + 1]].forEach(([dx, dy]) => { oval(pcx + dx, pcy + dy, 3, 2, '#9a9a8c'); px(pcx + dx - 1, pcy + dy - 1, '#c4c4b6'); });
+      // 踏腳石：從門口往下
+      const amp = 6 + R() * 8, sph = R() * 6, sdr = (left ? 1 : -1) * (R() * 1.2);
+      const stoneX = (i) => doorX + Math.round(Math.sin(i / 2 + sph) * amp - Math.sin(sph) * amp + i * sdr);
+      for (let i = 0; i * 16 + GROUND + 8 < H; i++) { const y = GROUND + 8 + i * 16, x = stoneX(i); if (Math.abs(x - pcx) < prx + 6 && Math.abs(y - pcy) < pry + 6) continue; oval(x, y, 5, 3, '#cfc6b4'); oval(x - 1, y - 1, 3, 1, '#e7e0d0'); }
+      const off = (x, y) => Math.abs(x - stoneX(Math.round((y - GROUND - 8) / 16))) < 8 || ((x - pcx) ** 2) / ((prx + 4) ** 2) + ((y - pcy) ** 2) / ((pry + 4) ** 2) < 1;
+      tufts(GROUND + 6, '#5d9f45', off); flowers(GROUND + 10, off, FLOWERS);
     }
-    // 小房子＋招牌（左上）
-    const hx = 6, hy = 18;
-    rect(hx, hy + 8, 26, 16, '#f6ead2'); rect(hx, hy + 8, 26, 1, '#3b2f2a'); rect(hx, hy + 23, 26, 1, '#3b2f2a');
-    rect(hx, hy + 8, 1, 16, '#3b2f2a'); rect(hx + 25, hy + 8, 1, 16, '#3b2f2a');
-    for (let i = 0; i < 9; i++) rect(hx - 2 + i, hy + 8 - i, 30 - 2 * i, 1, i === 8 ? '#3b2f2a' : '#d4503f');
-    rect(hx + 10, hy + 15, 6, 9, '#7a4b31'); rect(hx + 3, hy + 13, 4, 4, '#8ccbe0'); rect(hx + 19, hy + 13, 4, 4, '#8ccbe0');
-    // 柵欄
-    for (let x = 0; x < W; x += 6) { rect(x, 34, 2, 10, '#e9d3a8'); px(x, 34, '#fff3da'); rect(x, 43, 2, 1, '#b48a5a'); }
-    rect(0, 36, W, 2, '#d6b984'); rect(0, 40, W, 2, '#d6b984');
     return c;
   }
 
@@ -911,7 +1023,7 @@
     const ads = () => window.WFHAds;
     $('#toyBtn').addEventListener('click', () => {
       if (!park || park.toy) return;
-      $('#toyNote').textContent = ads() && ads().native ? '看一段短廣告，就能丟一個玩具進狗園，讓牠們玩一次。' : '選一個玩具丟進狗園，讓牠們玩一次。';
+      $('#toyNote').textContent = ads() && ads().native ? '看一段短廣告，就能丟一個玩具進去，讓牠們玩一次。' : '選一個玩具丟進去，讓牠們玩一次。';
       tray.hidden = !tray.hidden;
     });
     $('#toyClose').addEventListener('click', () => { tray.hidden = true; });
@@ -1002,11 +1114,11 @@
     const s = saved && shelters.find((x) => x.name === saved.name);
     const esc = window.WFH.helpers.esc;
     if (s) {
-      box.innerHTML = `<span>${saved.far ? '你好像不在台灣，先帶你看狗狗最多的收容所' : '你附近的狗園' + (saved.km != null ? `・約 ${saved.km < 1 ? '1' : Math.round(saved.km)} 公里` : '')}</span>
+      box.innerHTML = `<span>${saved.far ? '你好像不在台灣，先帶你看狗狗最多的收容所' : '你附近的收容所' + (saved.km != null ? `・約 ${saved.km < 1 ? '1' : Math.round(saved.km)} 公里` : '')}</span>
         <b>${esc(s.name)}</b><em>${s.dogs.length} 隻在這裡等家</em>
-        <div class="near-btns"><button class="near-go" data-near="go">進狗園看牠們 ›</button><button class="near-re" data-near="find">重新找</button></div>`;
+        <div class="near-btns"><button class="near-go" data-near="go">進去看牠們 ›</button><button class="near-re" data-near="find">重新找</button></div>`;
     } else {
-      box.innerHTML = `<span>你附近的狗園</span><b>用你的位置找最近的狗園</b>
+      box.innerHTML = `<span>你附近的收容所</span><b>用你的位置找最近的收容所</b>
         <em>${nearMsg || '位置只在手機上計算，不會上傳。'}</em>
         <div class="near-btns"><button class="near-go" data-near="find">找離我最近的 ›</button></div>`;
     }
