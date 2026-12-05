@@ -110,13 +110,12 @@
   card.hidden = true;
   card.innerHTML = `
     <div class="cf-head"><canvas id="cfDog" class="px" aria-hidden="true"></canvas>
-      <div><b>請作者喝杯咖啡</b><span>等一個家是我一個人做的，免費給大家用。</span></div></div>
-    <p>如果它幫上了忙，可以請我喝杯咖啡。你的支持會讓我繼續每天更新資料、修問題、加新功能，讓更多狗狗被看見、被帶回家。</p>
+      <div><b>請作者喝杯咖啡</b><span>一個人做的免費 App，幫上忙的話請我喝一杯。</span></div></div>
     <div class="cf-btns">
       <button type="button" data-id="coffee_30"><i>☕</i><b>超商咖啡</b><span data-price></span></button>
       <button type="button" data-id="coffee_90"><i>🥤</i><b>咖啡店拿鐵</b><span data-price></span></button>
     </div>
-    <p class="cf-note">這是給作者的心意，不是捐款給收容所，也不會解鎖任何功能。想直接幫助狗狗，可以打電話問收容所需要什麼物資，或去當志工。</p>
+    <p class="cf-note">給作者的心意，不是捐款給收容所，也不解鎖功能。</p>
     <p class="cf-mine" hidden></p>`;
   const foot = $('.foot');
   foot.parentNode.insertBefore(card, foot);

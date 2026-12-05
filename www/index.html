@@ -19,8 +19,7 @@
   </div>
   <div id="since" class="since" hidden></div>
   <nav class="tabs" role="tablist">
-    <button data-tab="map" class="on">地圖</button>
-    <button data-tab="all">全部</button>
+    <button data-tab="map" class="on">狗園</button>
     <button data-tab="new">新來的</button>
     <button data-tab="long">待最久</button>
     <button data-tab="fav">收藏</button>
@@ -48,6 +47,7 @@
       <p>今天全台收容所裡，有 <span id="letterN">好幾千</span> 隻狗狗在等家。牠們有的被丟下，有的走丟了，每一隻都值得一個好好的家。</p>
       <p>不用急著今天決定。先認識牠們，打電話問問、去收容所看看牠，相處過再帶牠回家。</p>
     </div>
+    <button id="goPark" class="park-cta" type="button"><span>點地圖上的小房子，就能走進那間收容所的狗園，跟牠們玩</span><b>帶我去一間狗園逛逛 ›</b></button>
     <button id="goLost" class="lost-cta" type="button"><span>你的狗狗走失了嗎？</span><b>輸入特徵，幫你找收容所裡可能的牠 ›</b></button>
     <div id="mapCount" class="count">載入中…</div>
     <div class="mapwrap"><canvas id="twmap" class="px" aria-label="台灣收容所地圖"></canvas>
@@ -56,6 +56,7 @@
     <div id="shelterList" class="shelters"></div>
   </section>
   <section id="listView" hidden>
+    <button id="toPark" class="park-cta slim" type="button"><b>想看牠們跑跑跳跳？到狗園逛逛 ›</b></button>
     <div id="count" class="count"></div>
     <div id="grid" class="grid"></div>
     <button id="more" class="more" hidden>再多看 60 隻</button>
@@ -88,10 +89,16 @@
       <button id="parkMore" class="more" hidden>再多看 60 隻</button>
     </div>
   </div>
+  <div id="toyTray" class="toy-tray" hidden>
+    <div class="toy-head"><b>給牠們一個玩具</b><button id="toyClose" class="toy-x" aria-label="關閉">×</button></div>
+    <p id="toyNote" class="toy-note"></p>
+    <div id="toyGrid" class="toy-grid"></div>
+  </div>
   <div class="park-bottom">
     <div id="parkSeg" class="seg" role="tablist">
       <button data-mode="park" class="on">狗園</button><button data-mode="list">圖鑑</button>
     </div>
+    <button id="toyBtn" class="pbtn toybtn">給玩具</button>
     <button id="parkNext" class="pbtn" hidden>換一批 ›</button>
   </div>
 </div>

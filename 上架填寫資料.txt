@@ -30,6 +30,7 @@
 
 ● 請作者喝杯咖啡
 等一個家是一個人做的。喜歡的話可以請作者喝杯超商咖啡（NT$30）或咖啡店拿鐵（NT$90）；這是給作者的心意，不是捐款給收容所，也不會解鎖功能。畫面下方有一條廣告，幫忙支付維護成本。
+在狗園按「給玩具」，看一段短廣告就能丟皮球、大骨頭、狗餅乾或拔河繩進去，看狗狗搶球、啃骨頭、拔河。
 
 【關鍵字】
 領養,認養,收容所,流浪狗,米克斯,狗狗,浪浪,動物之家,寵物,狗園,像素,地圖（逗號分隔、不加空格，總長 100 字元內）
@@ -60,4 +61,4 @@
 建議先不選「中國大陸」（中國區需要 ICP 備案）
 
 【審核備註】（送審前再依 SKILL.md 第 7 步補完整）
-No login required. The app shows dogs currently available for adoption at Taiwan's public animal shelters, using the Ministry of Agriculture's open data (data.moa.gov.tw, downloaded once a day) and shelter photos from pet.gov.tw. Tap a house on the map to open that shelter's dog park; tap any dog for details, photo, and a button to call the shelter. Switch between "dog park" and "catalogue" at the bottom left. Favourites are stored only on the device. "Find my lost dog" (top tab 找走失) matches the details you enter against shelter dogs, on the device only. A Google AdMob banner (non-personalised, no ATT prompt) sits at the bottom of the map and list screens. "Buy the author a coffee" (bottom of the map tab) offers two consumable in-app purchases, coffee_30 and coffee_90; they are tips to the developer, unlock nothing, and the app states they are not donations to shelters. No accounts, no tracking.
+No login required. The app shows dogs currently available for adoption at Taiwan's public animal shelters, using the Ministry of Agriculture's open data (data.moa.gov.tw, downloaded once a day) and shelter photos from pet.gov.tw. Tap a house on the map to open that shelter's dog park; tap any dog for details, photo, and a button to call the shelter. Switch between "dog park" and "catalogue" at the bottom left. Favourites are stored only on the device. "Find my lost dog" (top tab 找走失) matches the details you enter against shelter dogs, on the device only. A Google AdMob banner (non-personalised, no ATT prompt) sits at the bottom of the map and list screens. In a dog park, "給玩具" (Give a toy) lets the user choose to watch an optional rewarded ad (non-personalised) to drop one toy - ball, bone, biscuits or tug rope - into the park for one play session; nothing else depends on it. "Buy the author a coffee" (bottom of the map tab) offers two consumable in-app purchases, coffee_30 and coffee_90; they are tips to the developer, unlock nothing, and the app states they are not donations to shelters. No accounts, no tracking.

@@ -318,7 +318,8 @@
       placeRandom(d);
       return d;
     });
-    park.fx = []; park.press = null;
+    park.fx = []; park.press = null; park.toy = null;
+    { const b = $('#toyBtn'); if (b) b.disabled = false; }
     cancelAnimationFrame(raf);
     let last = performance.now();
     const tick = (now) => {
@@ -360,8 +361,11 @@
     }
     park.dogs.forEach((d) => {
       d.t -= dt; if (d.bang > 0) d.bang -= dt;
+      if (d.state === 'held' && !(park.press && park.press.d === d && park.press.mode === 'drag')) release(d);   // 沒有手指捏著就一定放下來
       if (d.state === 'held') {
         swing(d, dt);
+      } else if (d.state === 'toy') {
+        if (!park.toy) rest(d);
       } else if (d.state === 'fall') {
         d.vz -= GRAV * dt; d.lift += d.vz * dt;
         d.rot = (d.rot || 0) * Math.exp(-9 * dt);
@@ -389,8 +393,9 @@
         if (d.t <= 0) { d.state = 'idle'; d.pose = 'sit'; d.t = 2 + Math.random() * 3; d.frame = 0; }
       } else if (walkTo(d, dt, d.speed) || d.t <= 0) rest(d);
     });
+    toyStep(dt);
     park.fx.forEach((f) => { f.t += dt; });
-    park.fx = park.fx.filter((f) => f.t < (f.k === 'heart' ? 0.9 : f.k === 'ring' ? 0.45 : 0.35));
+    park.fx = park.fx.filter((f) => f.t < (f.k === 'heart' ? 0.9 : f.k === 'ring' ? 0.45 : f.k === 'crumb' ? 0.5 : 0.35));
   }
   // 休息姿勢：大多是坐著、趴著，偶爾站著
   function rest(d, first) {
@@ -511,6 +516,194 @@
     HAND.forEach((row, j) => [...row].forEach((c, i) => { if (col[c]) { g.fillStyle = col[c]; g.fillRect(ox + i, oy + j, 1, 1); } }));
   }
 
+
+  // ================= 玩具（看一段廣告，丟一個玩具進狗園玩一次） =================
+  // 像素圖：o 外框、a 主色、b 亮色、c 暗色
+  const TOY_ART = {
+    ball:    { rows: ['.ooo.', 'obaao', 'oaaco', 'oacco', '.ooo.'], col: { o: '#5a2a22', a: '#e0505f', b: '#ffd2d2', c: '#b8333f' } },
+    bone:    { rows: ['oo.....oo', 'obooooobo', '.oaaaaao.', 'ocoooooco', 'oo.....oo'], col: { o: '#7a5a3a', a: '#fff6e2', b: '#fffdf8', c: '#e8d6b4' } },
+    biscuit: { rows: ['.ooo.', 'oacao', 'oaaao', '.ooo.'], col: { o: '#6b4426', a: '#d9a05b', c: '#8a5a2e' } },
+    rope:    { rows: ['oo.......oo', 'aboooooooba', 'abcbcbcbcba', 'aboooooooba', 'oo.......oo'], col: { o: '#5a3a2a', a: '#3f8fd0', b: '#e0505f', c: '#fffdf8' } },
+  };
+  const TOY_INFO = {
+    ball: { name: '皮球', desc: '丟出去，牠們會搶著撿回來' },
+    bone: { name: '大骨頭', desc: '搶到的那隻會趴著慢慢啃' },
+    biscuit: { name: '狗餅乾', desc: '撒一把，大家一起吃' },
+    rope: { name: '拔河繩', desc: '兩隻會咬著繩子拔河' },
+  };
+  function drawToy(g, kind, x, y, k = 1) {
+    const A = TOY_ART[kind], w = A.rows[0].length, h = A.rows.length;
+    const ox = Math.round(x - w * k / 2), oy = Math.round(y - h * k / 2);
+    A.rows.forEach((row, j) => [...row].forEach((ch, i) => { const c = A.col[ch]; if (c) { g.fillStyle = c; g.fillRect(ox + i * k, oy + j * k, k, k); } }));
+  }
+  // 嘴巴位置：這張圖最右邊（鼻尖）那一格往下 2 格
+  function mouthIn(img) {
+    if (img._mouth) return img._mouth;
+    const g = img.getContext('2d'), D = g.getImageData(0, 0, img.width, img.height).data;
+    let mx = -1, my = 0;
+    for (let x = img.width - 1; x >= 0 && mx < 0; x--) for (let y = 0; y < img.height * 0.8; y++) if (D[(y * img.width + x) * 4 + 3]) { mx = x; my = y; }
+    img._mouth = { x: Math.max(0, mx - 1), y: my + 2 };
+    return img._mouth;
+  }
+  const home = () => ({ x: park.W / 2, y: park.H - 12 });
+  const free = (d) => d.state !== 'held' && d.state !== 'fall' && d.state !== 'pet';
+  const near = (x, y, n, pool = park.dogs) => pool.filter(free).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y)).slice(0, n);
+  function toyJob(d, job, t = 30) { d.state = 'toy'; d.job = job; d.t = t; d.frame = 0; d.ft = 0; d.asleep = false; d.wagT = 0; }
+  function inGrass(x, y) { return { x: Math.min(Math.max(x, 10), park.W - 10), y: Math.min(Math.max(y, park.top + 14), park.H - 8) }; }
+  function dropItem(kind, x, y, z = 70) { return { kind, x, y, z, vz: 0, vx: 0, vy: 0, carrier: null, gone: false, tgt: null }; }
+
+  function startToy(kind) {
+    if (!park || park.mode === 'list' || !park.dogs || !park.dogs.length) return;
+    endToy(true);
+    const c = home();
+    const T = park.toy = { kind, items: [], t: 0, max: kind === 'ball' ? 45 : 30, throws: 0, ready: 0 };
+    if (kind === 'ball') { const it = dropItem('ball', c.x, c.y, 0); T.items.push(it); throwBall(it, null); }
+    else if (kind === 'bone' || kind === 'rope') { const p = inGrass(park.W / 2 + (Math.random() - 0.5) * 30, (park.top + park.H) / 2); T.items.push(dropItem(kind, p.x, p.y)); }
+    else {
+      const n = Math.min(8, Math.max(4, park.dogs.length));
+      for (let i = 0; i < n; i++) { const p = inGrass(16 + Math.random() * (park.W - 32), park.top + 18 + Math.random() * (park.H - park.top - 30)); const it = dropItem('biscuit', p.x, p.y, 60 + i * 14); T.items.push(it); }
+    }
+    $('#toyBtn').disabled = true;
+    buzz();
+  }
+  function endToy(quiet) {
+    if (!park || !park.toy) return;
+    park.toy.items.forEach((it) => { if (!it.gone && !quiet) puff(it.x, it.y); });
+    park.dogs.forEach((d) => { if (d.state === 'toy') { if (quiet) rest(d); else { d.state = 'happy'; d.t = 1 + Math.random(); d.frame = 0; } } d.carry = null; });
+    park.toy = null;
+    const b = $('#toyBtn'); if (b) b.disabled = false;
+  }
+  // 從某隻狗嘴裡（或草地下方）丟出去，落點 tx,ty（沒給就隨機）
+  function throwBall(it, at) {
+    const T = park.toy, from = it.carrier ? it.carrier.mouthAt || { x: it.x, y: it.y } : { x: it.x, y: it.y };
+    if (it.carrier) { it.carrier.carry = null; it.carrier = null; }
+    const to = inGrass(at ? at.x : 16 + Math.random() * (park.W - 32), at ? at.y : park.top + 16 + Math.random() * (park.H - park.top - 50));
+    const F = 0.85;
+    it.x = from.x; it.y = from.y; it.z = 6; it.vx = (to.x - from.x) / F; it.vy = (to.y - from.y) / F; it.vz = 300 * F / 2;
+    T.ready = 0; T.throws++;
+    near(to.x, to.y, 4).forEach((d) => toyJob(d, 'chase', 12));
+  }
+  function physItem(it, dt) {
+    if (it.carrier || it.gone) return;
+    if (it.z > 0 || it.vz) {
+      it.vz -= 300 * dt; it.z += it.vz * dt; it.x += it.vx * dt; it.y += it.vy * dt;
+      if (it.z <= 0) {
+        it.z = 0;
+        if (Math.abs(it.vz) > 40) { it.vz = -it.vz * 0.42; it.vx *= 0.6; it.vy *= 0.6; if (it.kind !== 'biscuit') puff(it.x, it.y); }
+        else { it.vz = 0; it.vx *= 0.5; it.vy *= 0.5; }
+      }
+    } else if (Math.hypot(it.vx, it.vy) > 1) {   // 在草地上滾
+      it.x += it.vx * dt; it.y += it.vy * dt; const f = Math.exp(-3 * dt); it.vx *= f; it.vy *= f;
+    } else { it.vx = it.vy = 0; }
+    const p = inGrass(it.x, it.y); it.x = p.x; it.y = p.y;
+  }
+  const landed = (it) => !it.gone && !it.carrier && it.z < 3;
+  function grabbed(d, it) { it.carrier = d; d.carry = it.kind; it.vx = it.vy = it.vz = 0; it.z = 0; buzz(); }
+  function crumbs(x, y) { for (let i = 0; i < 4; i++) park.fx.push({ k: 'crumb', x: x + (Math.random() - 0.5) * 6, y: y - 2, vx: (Math.random() - 0.5) * 20, t: 0 }); }
+
+  function toyStep(dt) {
+    const T = park.toy; if (!T) return;
+    T.t += dt;
+    T.items.forEach((it) => physItem(it, dt));
+    const toyDogs = park.dogs.filter((d) => d.state === 'toy');
+    // 被拎走的狗：嘴裡的東西掉下來
+    T.items.forEach((it) => { if (it.carrier && it.carrier.state !== 'toy') { const m = it.carrier.mouthAt || it; it.x = m.x; it.y = it.carrier.y; it.z = 4; it.vz = 0; it.carrier.carry = null; it.carrier = null; } });
+    if (T.kind === 'ball') {
+      const it = T.items[0];
+      toyDogs.forEach((d) => {
+        if (d.job === 'chase') {
+          if (it.carrier) { rest(d); d.wagT = 1.2; return; }
+          d.tx = it.x; d.ty = it.y; walkTo(d, dt, d.speed * 3.2);
+          if (landed(it) && Math.hypot(d.x - it.x, d.y - it.y) < 6) { grabbed(d, it); d.job = 'carry'; const h = home(); d.tx = h.x + (Math.random() - 0.5) * 16; d.ty = h.y - 4; }
+        } else if (d.job === 'carry') {
+          if (walkTo(d, dt, d.speed * 2.4)) { d.job = 'wait'; d.pose = 'sit'; T.ready = 0.01; }
+        } else if (d.job === 'wait') {
+          d.ft += dt; if (d.ft > 0.2) { d.ft = 0; d.frame = d.frame ? 0 : 1; }
+        }
+      });
+      if (T.ready > 0) {
+        T.ready += dt;
+        if (T.throws >= 5) { if (T.ready > 1.2) endToy(); }
+        else if (T.ready > 3.5) throwBall(it, null);       // 沒有點草地就自己再丟一次
+      }
+      if (!it.carrier && landed(it) && !toyDogs.some((d) => d.job === 'chase') && T.t > 2) near(it.x, it.y, 2).forEach((d) => toyJob(d, 'chase', 12));
+    } else if (T.kind === 'bone' || T.kind === 'rope') {
+      const it = T.items[0];
+      if (landed(it) && !T.started) { T.started = true; near(it.x, it.y, T.kind === 'rope' ? 2 : 4).forEach((d) => toyJob(d, 'chase', 15)); }
+      const holders = () => park.dogs.filter((d) => d.state === 'toy' && d.job === 'hold');
+      toyDogs.forEach((d) => {
+        if (d.job === 'chase') {
+          if (T.kind === 'bone' && it.carrier) { d.job = 'watch'; d.tx = it.carrier.x + (Math.random() < 0.5 ? -1 : 1) * (14 + Math.random() * 8); d.ty = it.carrier.y + (Math.random() - 0.5) * 10; return; }
+          const hs = T.kind === 'rope' ? holders() : [];
+          if (hs.length >= 2) { d.state = 'happy'; d.t = 1; return; }
+          if (hs.length === 1) {   // 第二隻跑到繩子另一頭
+            const a = hs[0], hw = (d.f.bbox.x1 - d.f.bbox.x0) / 2 + 1; d.tx = it.x + a.dir * hw; d.ty = a.y;
+            if (walkTo(d, dt, d.speed * 3)) { d.job = 'hold'; d.dir = -a.dir; d.x = d.tx; d.y = d.ty; buzz(); }
+            return;
+          }
+          d.tx = it.x; d.ty = it.y; walkTo(d, dt, d.speed * 3);
+          if (landed(it) && Math.hypot(d.x - it.x, d.y - it.y) < 6) {
+            if (T.kind === 'bone') { grabbed(d, it); d.job = 'carry'; const p = inGrass(d.x + (Math.random() < 0.5 ? -1 : 1) * 30, d.y + (Math.random() - 0.5) * 20); d.tx = p.x; d.ty = p.y; }
+            else { d.job = 'hold'; d.x = it.x - d.dir * ((d.f.bbox.x1 - d.f.bbox.x0) / 2 + 1); d.y = it.y; }
+          }
+        } else if (d.job === 'carry') {
+          if (walkTo(d, dt, d.speed * 2)) { d.job = 'chew'; d.pose = 'lie'; d.chew = T.kind === 'bone' ? 12 : 6; }
+        } else if (d.job === 'chew') {
+          d.chew -= dt; d.ft += dt; if (d.ft > 0.25) { d.ft = 0; d.frame = d.frame ? 0 : 1; if (Math.random() < 0.35 && d.mouthAt) crumbs(d.mouthAt.x, d.mouthAt.y); }
+          if (d.chew <= 0) { it.gone = true; puff(d.x, d.y); d.carry = null; d.state = 'smile'; d.t = 2; d.frame = 0; toyDogs.forEach((o) => { if (o !== d && o.state === 'toy') { o.state = 'happy'; o.t = 1; } }); park.toy = null; $('#toyBtn').disabled = false; }
+        } else if (d.job === 'watch') {
+          if (walkTo(d, dt, d.speed * 1.5)) { d.pose = 'sit'; d.ft += dt; if (d.ft > 0.3) { d.ft = 0; d.frame = d.frame ? 0 : 1; } if (it.carrier) d.dir = it.carrier.x > d.x ? 1 : -1; }
+        }
+      });
+      const hs2 = T.kind === 'rope' && !T.won ? holders() : [];
+      if (hs2.length === 2) {   // 拔河：兩隻一前一後拉
+        T.tug = (T.tug || 0) + dt;
+        const [a, b] = hs2, s = Math.sin(T.tug * 7) * 2 + Math.sin(T.tug * 2.3) * 2;
+        it.x = (a.x + b.x) / 2 + s * 0.5;
+        a.x += (s - (a.lastS || 0)) * 0.6; b.x += (s - (a.lastS || 0)) * 0.6; a.lastS = s;
+        [a, b].forEach((d) => { d.ft += dt; if (d.ft > 0.12) { d.ft = 0; d.frame = d.frame ? 0 : 1; } });
+        if (Math.random() < dt * 4) puff(Math.random() < 0.5 ? a.x : b.x, a.y);
+        if (T.tug > 7) {   // 有一隻贏了，叼著繩子跑走
+          const win = Math.random() < 0.5 ? a : b, lose = win === a ? b : a;
+          grabbed(win, it); win.job = 'carry'; const p = inGrass(win.x + win.dir * -1 * 36, win.y + (Math.random() - 0.5) * 16); win.tx = p.x; win.ty = p.y;
+          lose.state = 'happy'; lose.t = 1.5; T.won = true;
+        }
+      }
+    } else {   // 餅乾
+      const left = T.items.filter((it) => !it.gone);
+      if (!left.length) { park.dogs.forEach((d) => { if (d.state === 'toy') { d.state = 'smile'; d.t = 1.6; d.frame = 0; } }); park.toy = null; $('#toyBtn').disabled = false; return; }
+      park.dogs.filter(free).forEach((d) => {
+        if (d.state === 'toy' && d.job === 'eat') {
+          d.ft += dt; if (d.ft > 0.15) { d.ft = 0; d.frame = d.frame ? 0 : 1; }
+          if ((d.eatT -= dt) <= 0) { d.job = 'chase'; d.tgt = null; }
+          return;
+        }
+        if (d.state === 'toy' && d.tgt && !d.tgt.gone) {
+          const it = d.tgt; d.tx = it.x; d.ty = it.y; walkTo(d, dt, d.speed * 2.8);
+          if (landed(it) && Math.hypot(d.x - it.x, d.y - it.y) < 5) {
+            it.gone = true; crumbs(it.x, it.y); park.fx.push({ k: 'heart', x: d.x, y: d.y - (d.f.bbox.y1 - d.f.bbox.y0) - 2, t: 0 });
+            d.job = 'eat'; d.eatT = 0.8; d.tgt = null; buzz();
+          }
+          return;
+        }
+        const avail = left.filter((it) => it.z < 30 && !park.dogs.some((o) => o.tgt === it));
+        if (!avail.length) { if (d.state === 'toy') { d.state = 'happy'; d.t = 1; } return; }
+        if (d.state !== 'toy' && Math.random() > dt * 3) return;   // 大家陸續發現
+        const it = avail.sort((p, q) => Math.hypot(p.x - d.x, p.y - d.y) - Math.hypot(q.x - d.x, q.y - d.y))[0];
+        toyJob(d, 'chase', 20); d.tgt = it; d.bang = 0.8;
+      });
+    }
+    if (park.toy && T.t > T.max) endToy();
+  }
+  function paintToys(g, front) {
+    const T = park.toy; if (!T) return;
+    T.items.forEach((it) => {
+      if (it.gone || it.carrier) return;
+      if (!front) { g.fillStyle = '#6fae55'; const w = it.kind === 'biscuit' || it.kind === 'ball' ? 4 : 8; g.fillRect(Math.round(it.x - w / 2) + 1, Math.round(it.y) + 1, w, 1); }
+      if (front === it.z > 2) drawToy(g, it.kind, it.x, it.y - it.z - 2);
+    });
+  }
+
   function spriteOf(d) {
     const f = d.f, w = d.frame;
     const restFrame = () => d.pose === 'sit' ? (w ? f.sitWag : d.blinkT < 0 ? f.sitBlink : f.sit)
@@ -521,6 +714,13 @@
       case 'happy': return w ? f.wag : f.stand;
       case 'fall': return f.stand;
       case 'held': return d.paddle === 1 ? f.hang1 : d.paddle === 3 ? f.hang2 : f.hang;
+      case 'toy':
+        if (d.job === 'chase' || d.job === 'carry') return d.frame % 2 ? f.run2 : f.run1;
+        if (d.job === 'chew') return w ? f.lieWag : f.lie;
+        if (d.job === 'wait' || (d.job === 'watch' && d.pose === 'sit')) return w ? f.sitWag : f.sit;
+        if (d.job === 'eat') return w ? f.wag : f.stand;
+        if (d.job === 'hold') return w ? f.step1 : f.step2;
+        return [f.step1, f.stand, f.step2, f.stand][d.frame % 4];
       case 'run': case 'come': return d.frame % 2 ? f.run2 : f.run1;
       case 'smile': return w ? f.smileHappy : f.smile;
       case 'wave': return w ? f.wave2 : f.wave1;
@@ -531,6 +731,7 @@
     const cv = $('#parkCanvas'), g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     g.drawImage(park.bg, 0, 0);
+    paintToys(g, false);
     const sorted = park.dogs.slice().sort((a, b) => (a.state === 'held') - (b.state === 'held') || a.y - b.y);   // 拎著的狗永遠畫在最上面
     sorted.forEach((d) => {
       const img = spriteOf(d), b = img.bb || d.f.bbox, a0 = d.f.bbox;
@@ -562,6 +763,8 @@
         : { x: ox + (DogSprite.W - 1 - b.x1), y: oy + b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 };
       if (d.dir > 0) g.drawImage(img, ox, oy);
       else { g.save(); g.translate(ox + DogSprite.W, oy); g.scale(-1, 1); g.drawImage(img, 0, 0); g.restore(); }
+      { const m = mouthIn(img); d.mouthAt = { x: d.dir > 0 ? ox + m.x + 0.5 : ox + DogSprite.W - m.x - 0.5, y: oy + m.y }; }
+      if (d.carry) drawToy(g, d.carry, d.mouthAt.x + d.dir * (d.carry === 'ball' ? 1 : 0), d.mouthAt.y);
       if (window.WFH.isFav(d.a.animal_id)) {
         const hx = d.box.x + Math.round(d.box.w / 2) - 2, hy = d.box.y - 6;
         pat(g, HEART, hx, hy, '#e0505f');
@@ -571,6 +774,7 @@
         pat(g, BANG, bx, by, '#3b2f2a', '#fffdf8');
       }
     });
+    paintToys(g, true);
     park.fx.forEach((f) => {
       if (f.k === 'heart') {
         const y = Math.round(f.y - f.t * 14), x = Math.round(f.x + Math.sin(f.t * 9) * 1.5) - 2;
@@ -579,6 +783,8 @@
         const r = 2 + f.t * 14, n = 16;
         g.fillStyle = '#fffdf8';
         for (let i = 0; i < n; i++) { const t = (i / n) * Math.PI * 2; g.fillRect(Math.round(f.x + Math.cos(t) * r), Math.round(f.y + Math.sin(t) * r * 0.5), 1, 1); }
+      } else if (f.k === 'crumb') {
+        g.fillStyle = '#c08a4a'; g.fillRect(Math.round(f.x + f.vx * f.t), Math.round(f.y - 6 * f.t + 30 * f.t * f.t), 1, 1);
       } else if (f.k === 'dust') {
         const o = Math.round(3 + f.t * 16);
         g.fillStyle = '#e4d9c8';
@@ -650,6 +856,8 @@
     document.querySelectorAll('#parkSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
     const isList = mode === 'list';
     $('#parkCanvas').hidden = isList; $('#parkHint').hidden = isList; $('#parkList').hidden = !isList;
+    $('#toyBtn').hidden = isList; $('#toyTray').hidden = true;
+    if (isList) endToy(true);
     if (isList) {
       cancelAnimationFrame(raf);
       $('#parkNext').hidden = true;
@@ -673,6 +881,7 @@
   }
 
   function closePark() {
+    endToy(true); $('#toyTray').hidden = true;
     cancelAnimationFrame(raf);
     $('#park').hidden = true;
     document.body.style.overflow = '';
@@ -705,6 +914,27 @@
     $('#parkNext').addEventListener('click', () => { park.page++; fillPark(); });
     $('#parkSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && park && b.dataset.mode !== park.mode) setMode(b.dataset.mode); });
     $('#parkMore').addEventListener('click', moreList);
+    // 玩具盒
+    const tray = $('#toyTray'), grid = $('#toyGrid');
+    grid.innerHTML = Object.keys(TOY_INFO).map((k) => `<button class="toy" data-toy="${k}"><canvas width="66" height="36" class="px"></canvas><b>${TOY_INFO[k].name}</b><span>${TOY_INFO[k].desc}</span></button>`).join('');
+    grid.querySelectorAll('canvas').forEach((c) => { const k = c.parentElement.dataset.toy, g = c.getContext('2d'); drawToy(g, k, 33, 18, k === 'rope' || k === 'bone' ? 5 : 6); });
+    const ads = () => window.WFHAds;
+    $('#toyBtn').addEventListener('click', () => {
+      if (!park || park.toy) return;
+      $('#toyNote').textContent = ads() && ads().native ? '看一段短廣告，就能丟一個玩具進狗園，讓牠們玩一次。' : '選一個玩具丟進狗園，讓牠們玩一次。';
+      tray.hidden = !tray.hidden;
+    });
+    $('#toyClose').addEventListener('click', () => { tray.hidden = true; });
+    grid.addEventListener('click', async (e) => {
+      const b = e.target.closest('.toy'); if (!b || tray.dataset.busy) return;
+      tray.dataset.busy = '1'; b.classList.add('wait');
+      const r = ads() ? await ads().reward() : 'free';
+      delete tray.dataset.busy; b.classList.remove('wait');
+      const toast = window.WFH.helpers.toast;
+      if (r === 'ok' || r === 'free') { tray.hidden = true; startToy(b.dataset.toy); }
+      else if (r === 'cancel') toast('要把廣告看完，才拿得到玩具喔');
+      else toast('現在沒有廣告可以看，等一下再試試');
+    });
     const cv = $('#parkCanvas');
     const toPark = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / park.scale, y: (e.clientY - r.top) / park.scale }; };
     const hitDog = (x, y) => park.dogs.slice().sort((a, b) => b.y - a.y).find((d) => d.box && x >= d.box.x - 2 && x <= d.box.x + d.box.w + 1 && y >= d.box.y - 2 && y <= d.box.y + d.box.h + 1);
@@ -733,7 +963,7 @@
       }
       if (!pr.d && moved > 10) pr.mode = 'none';
     });
-    const release = (e, cancelled) => {
+    const onUp = (e, cancelled) => {
       const pr = park && park.press;
       if (!pr || pr.id !== e.pointerId) return;
       park.press = null; cv.style.cursor = '';
@@ -741,15 +971,30 @@
       if (d && pr.mode === 'drag') release(d);
       else if (d && pr.mode === 'pet') { d.state = 'idle'; d.t = 2 + Math.random() * 2; d.wagT = 1.5; }
       else if (d && pr.mode === 'press' && !cancelled) window.WFH.openDetail(d.a);
-      else if (!d && pr.mode === 'press' && !cancelled) callDogs(pr.x, pr.y);
+      else if (!d && pr.mode === 'press' && !cancelled) {
+        const T = park.toy;
+        if (T && T.kind === 'ball' && T.ready > 0 && T.throws < 5) throwBall(T.items[0], { x: pr.x, y: pr.y });   // 點草地＝把球丟到那裡
+        else callDogs(pr.x, pr.y);
+      }
     };
-    cv.addEventListener('pointerup', (e) => release(e, false));
-    cv.addEventListener('pointercancel', (e) => release(e, true));
+    cv.addEventListener('pointerup', (e) => onUp(e, false));
+    cv.addEventListener('pointercancel', (e) => onUp(e, true));
+    cv.addEventListener('lostpointercapture', (e) => onUp(e, true));
     window.addEventListener('resize', () => {
       if (park) { layoutPark(); if (park.mode === 'list') return; park.dogs.forEach((d) => { const B = bounds(d); d.x = Math.min(Math.max(d.x, B.minX), B.maxX); d.y = Math.min(Math.max(d.y, B.minY), B.maxY); }); }
       else if (!$('#mapView').hidden) renderMap();
     });
   }
 
-  window.WFHMap = { render: renderMap, bind, isParkOpen: () => !!park };
+  // 引導進狗園：從狗狗比較多、資料有在更新的收容所裡隨機挑一間
+  function ensureShelters() { if (!shelters.length && window.WFH && window.WFH.all().length) collect(); }
+  function openSome() {
+    ensureShelters();
+    const ok = shelters.filter((s) => !s.stale).sort((a, b) => b.dogs.length - a.dogs.length).slice(0, 12);
+    const pool = ok.length ? ok : shelters;
+    if (pool.length) openPark(pool[Math.floor(Math.random() * pool.length)]);
+  }
+  function openByName(name) { ensureShelters(); const s = shelters.find((x) => x.name === name); if (s) openPark(s); }
+  const hasShelter = (name) => { ensureShelters(); return shelters.some((x) => x.name === name); };
+  window.WFHMap = { render: renderMap, bind, isParkOpen: () => !!park, openSome, openByName, hasShelter };
 })();

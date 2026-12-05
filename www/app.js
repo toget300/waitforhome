@@ -113,11 +113,10 @@
     const od = (a) => dayNum(a.animal_opendate) ?? -1;
     if (state.tab === 'new') list = list.filter(isNew).sort((a, b) => od(b) - od(a));
     else if (state.tab === 'long') list = list.filter((a) => waited(a) != null && !recordStale(a) && !shelterStale(a)).sort((a, b) => od(a) - od(b));
-    else if (state.tab === 'all') list.sort((a, b) => (notYet(a) - notYet(b)) || (od(b) - od(a))); // 還在公告期的排最後
     view = list; shown = 0;
     $('#grid').innerHTML = '';
     const n = list.length;
-    const label = { all: '隻狗狗在等一個家', new: `隻是這 ${NEW_DAYS} 天剛來的，牠們可能還有點害怕`, long: '隻等得最久，最需要被看見（只列資料近期有更新的）', fav: '隻你放在心上的狗狗' }[state.tab];
+    const label = { new: `隻是這 ${NEW_DAYS} 天剛來的，牠們可能還有點害怕`, long: '隻等得最久，最需要被看見（只列資料近期有更新的）', fav: '隻你放在心上的狗狗' }[state.tab];
     $('#count').textContent = `${n.toLocaleString()} ${label}`;
     const empty = $('#empty');
     empty.hidden = n > 0;
@@ -192,6 +191,7 @@
         ${tel ? `<a class="call" href="tel:${esc(tel)}">打電話確認</a>` : '<button disabled>沒有電話</button>'}
         <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.shelter_address || a.shelter_name)}" target="_blank" rel="noopener">地圖導航</a>
         <button class="fav${favs.has(a.animal_id) ? ' on' : ''}" id="favBtn">${favs.has(a.animal_id) ? '♥ 已收藏' : '♡ 收藏'}</button>
+        ${!WFHMap.isParkOpen() && !a._gone && WFHMap.hasShelter(a.shelter_name) ? '<button class="topark" id="toParkBtn">到牠住的狗園看看 ›</button>' : ''}
       </div>
       <details class="think">
         <summary>帶牠回家之前，想一想</summary>
@@ -230,6 +230,8 @@
       if (state.tab === 'fav') compute();
     };
     $('#shareBtn').onclick = () => shareDog(a);
+    const tp = $('#toParkBtn');
+    if (tp) tp.onclick = () => { closeDetail(); WFHMap.openByName(a.shelter_name); };
     $('#sheet').hidden = false;
     document.body.style.overflow = 'hidden';
   }
@@ -292,6 +294,8 @@
   if (store.get('wfh-letterClosed', false)) $('#letter').hidden = true;
   $('#letterClose').addEventListener('click', () => { $('#letter').hidden = true; store.set('wfh-letterClosed', true); });
   $('#goLost').addEventListener('click', () => document.querySelector('.tabs button[data-tab="lost"]').click());
+  $('#goPark').addEventListener('click', () => WFHMap.openSome());
+  $('#toPark').addEventListener('click', () => { document.querySelector('.tabs button[data-tab="map"]').click(); WFHMap.openSome(); });
   $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDetail(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeDetail(); });
 
