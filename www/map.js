@@ -790,7 +790,9 @@
   const seeded = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   function drawPark(W, H, name) {
     const seed = strHash(name), R = seeded(seed);
-    const pick = (arr) => arr[Math.floor(R() * arr.length)];
+    // 顏色另外用一串亂數，跟螢幕寬度無關：同一間收容所在不同尺寸的手機上顏色都一樣
+    const RC = seeded(seed ^ 0x5bd1e995);
+    const pick = (arr) => arr[Math.floor(RC() * arr.length)];
     const so = seed % 997;   // 草地紋理也跟著收容所不同
     const hs = (x, y) => hash(x + so, y + so * 3);
     const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -802,7 +804,7 @@
     const INK = '#4a3a32';
     const left = R() < 0.5;                       // 房子在左邊還是右邊
     const forest = R() < 0.5;                     // A 溫馨小屋 或 C 森林木屋
-    const grass = (y0, cols, stripe) => { for (let y = y0; y < H; y++) for (let x = 0; x < W; x++) { const band = Math.floor((x + y * 0.35) / stripe) % 2; const r = hs(x, y); px(x, y, r < 0.03 ? cols[2] : r < 0.045 ? cols[3] : band ? cols[0] : cols[1]); } };
+    const grass = (y0, cols, stripe) => { for (let y = y0; y < H; y++) for (let x = 0; x < W; x++) { const band = noise((x + so) / stripe * 1.5, (y + so) / stripe * 2) > 0.5; /* 不規則的深淺草叢塊，不用直條紋（看起來像破圖） */ const r = hs(x, y); px(x, y, r < 0.03 ? cols[2] : r < 0.045 ? cols[3] : band ? cols[0] : cols[1]); } };
     const tufts = (y0, col, skip) => { for (let i = 0; i < W * H / 520; i++) { const x = Math.floor(hs(i, 7) * W), y = y0 + Math.floor(hs(i, 13) * (H - y0 - 2)); if (skip(x, y)) continue; px(x, y, col); px(x + 2, y, col); px(x + 1, y - 1, col); } };
     const flowers = (y0, skip, palette) => { for (let i = 0; i < W * H / 2600; i++) { const x0 = Math.floor(hs(i, 29) * W), y0b = y0 + Math.floor(hs(i, 31) * (H - y0 - 4)); if (skip(x0, y0b)) continue; const col = palette[i % palette.length]; for (let k = 0; k < 3; k++) { const x = x0 + Math.round((hs(i, 40 + k) - 0.5) * 8), y = y0b + Math.round((hs(i, 50 + k) - 0.5) * 5); px(x, y + 1, '#5fa149'); px(x, y, col); px(x - 1, y, col); px(x + 1, y, col); px(x, y - 1, col); px(x, y, '#f0a020'); } } };
     const FLOWERS = pick([['#ffffff', '#ffd84a', '#ff9fb0'], ['#ffffff', '#c9b6ff', '#ffd84a'], ['#ff9fb0', '#ffffff', '#ffb36b'], ['#ffd84a', '#ffffff', '#9fd3ff']]);
@@ -876,10 +878,10 @@
       const bFrom = left ? bx + bw + 6 : 2, bTo = left ? W : bx - 6;
       for (let x = bFrom; x < bTo; x += 20 + Math.floor(R() * 8)) {
         const r = 4 + Math.floor(R() * 2), cx = x + Math.floor(R() * 6);
+        oval(cx + 1, GROUND + 1, r + 2, 2, '#7dbd5f');
         disc(cx, GROUND - 3, r + 1, '#3f8240'); disc(cx, GROUND - 3, r, '#5aa64c'); disc(cx - 1, GROUND - 4, r - 2, '#78c063');
         if (R() < 0.6) { px(cx + 1, GROUND - 5, FLOWERS[0]); px(cx - 2, GROUND - 2, FLOWERS[1]); }
       }
-      rect(0, GROUND, W, 1, '#7dbd5f');
       // 小狗屋＋水碗（房子另一側；有些收容所沒有）
       if (R() < 0.8) {
         const kx = left ? W - 30 - Math.floor(R() * 20) : 14 + Math.floor(R() * 20), ky = GROUND + 4 + Math.floor(R() * 8);
@@ -919,7 +921,6 @@
       const fFrom = left ? hx + hw + 2 : 0, fTo = left ? W : hx - 2;
       for (let x = fFrom + 2; x < fTo; x += 14) { rect(x, fy, 3, 10, '#9a6440'); rect(x, fy, 3, 1, '#c98e5a'); }
       rect(fFrom, fy + 2, fTo - fFrom, 2, LOG[0]); rect(fFrom, fy + 6, fTo - fFrom, 2, LOG[0]);
-      rect(0, GROUND, W, 1, '#79b95a');
       // 池塘（大小、位置每間不同）
       const prx = 22 + Math.floor(R() * 12), pry = 9 + Math.floor(R() * 5);
       const pcx = left ? Math.round(W * (0.62 + R() * 0.16)) : Math.round(W * (0.22 + R() * 0.16)), pcy = GROUND + 60 + Math.floor(R() * (H - GROUND - 120));
