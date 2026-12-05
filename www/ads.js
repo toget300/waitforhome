@@ -4,10 +4,10 @@
    App ID 在 ios/App/App/Info.plist 的 GADApplicationIdentifier。
    自己測試時不要點正式廣告（會被停權）：TESTING = true 一律用 Google 的測試廣告。 */
 (function () {
-  const TESTING = true;
+  const TESTING = false;
   const BANNER = TESTING ? 'ca-app-pub-3940256099942544/2934735716' : 'ca-app-pub-4525005739426311/5171685482';
   // 獎勵廣告（狗園的玩具）：看完一段廣告，丟一個玩具進狗園玩一次
-  const REWARD = TESTING ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-4525005739426311/REWARD_UNIT_TODO';
+  const REWARD = TESTING ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-4525005739426311/6164495110';
 
   const C = window.Capacitor;
   const ios = C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform() === 'ios' && C.Plugins && C.Plugins.AdMob;

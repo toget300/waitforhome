@@ -36,7 +36,9 @@
   const titleOf = (a) => `${colourName(a)}${breed(a)}`;
   const area = (a) => (a.shelter_address || a.shelter_name || '').replace(/^台/, '臺').slice(0, 3);
   const waited = (a) => { const d = dayNum(a.animal_opendate); return d == null ? null : TODAY - d; };
-  const recordStale = (a) => { const d = dayNum(a.animal_update); return d == null || TODAY - d > STALE_DAYS; };
+  // 資料最後更新日：很多筆沒填 animal_update（約 1/4），就用入所日期；兩個都沒有就不判斷「很久沒更新」
+  const updDay = (a) => dayNum(a.animal_update) ?? dayNum(a.animal_createtime);
+  const recordStale = (a) => { const d = updDay(a); return d != null && TODAY - d > STALE_DAYS; };
   const shelterStale = (a) => { const d = shelterLatest[a.shelter_name]; return d == null || TODAY - d > SHELTER_STALE_DAYS; };
   const isNew = (a) => { const w = waited(a); return w != null && w <= NEW_DAYS; };
   const notYet = (a) => { const w = waited(a); return w != null && w < 0; };
@@ -167,14 +169,14 @@
     if (notYet(a)) warns.push(`牠還在公告期，可能有原飼主來領回；${md(a.animal_opendate)} 起才開放認養。`);
     if (a._gone) warns.push('這隻已經不在今天的收容所清單上（可能被領養、轉出或其他原因），請打電話向收容所確認。');
     if (shelterStale(a)) warns.push(`「${a.shelter_name}」的資料已超過 ${SHELTER_STALE_DAYS} 天沒有更新，清單可能不是最新的。`);
-    else if (recordStale(a)) warns.push(`這筆資料超過 ${STALE_DAYS} 天沒有更新，牠可能已經不在收容所。`);
+    else if (recordStale(a) && !notYet(a)) warns.push(`這筆資料超過 ${STALE_DAYS} 天沒有更新，牠可能已經不在收容所。`);
     const tel = (a.shelter_tel || '').replace(/[^\d#]/g, '');
     const rows = [
       ['收容編號', a.animal_subid], ['品種', (a.animal_Variety || '').trim() || '未填'], ['性別', SEX[a.animal_sex] || '未填'],
       ['體型', sizeKg(a)], ['年齡', AGE[a.animal_age] || '未填'], ['毛色', colourName(a) || '未填'],
       ['已結紮', YN[a.animal_sterilization] || '未填'], ['已打狂犬疫苗', YN[a.animal_bacterin] || '未填'],
       ['發現地點', a.animal_foundplace || '未填'], ['開放認養', `${a.animal_opendate || '未填'}${w != null ? `（${waitText(a)}）` : ''}`],
-      ['資料更新', a.animal_update || '未填'], ['收容所', a.shelter_name], ['地址', a.shelter_address || '未填'],
+      ['資料更新', a.animal_update || (a.animal_createtime ? `未填（${a.animal_createtime} 入所）` : '未填')], ['收容所', a.shelter_name], ['地址', a.shelter_address || '未填'],
     ];
     $('#detail').innerHTML = `
       ${a.album_file ? `<div class="photo"><img src="${esc(a.album_file)}" alt="收容所提供的照片"><canvas id="bigDog" class="px dpix" aria-hidden="true"></canvas></div>`
@@ -241,11 +243,13 @@
     if (w <= NEW_DAYS) return '牠剛來不久，對新環境可能還有點害怕。';
     return `牠已經在收容所等了 ${w.toLocaleString()} 天，等一個願意認識牠的人。`;
   }
+  // App Store 下載連結（App Store Connect 的 Apple ID 6843209944）
+  const APP_URL = 'https://apps.apple.com/tw/app/id6843209944';
   async function shareDog(a) {
     const w = waited(a);
     const text = `${titleOf(a)}（${[SIZE[a.animal_bodytype], AGE[a.animal_age], SEX[a.animal_sex]].filter(Boolean).join('・')}）在「${a.shelter_name}」等一個家` +
       `${w > 0 ? `，已經等了 ${w} 天` : ''}。收容編號 ${a.animal_subid}${a.shelter_tel ? `，電話 ${a.shelter_tel}` : ''}。` +
-      `${a.album_file ? `\n照片：${a.album_file}` : ''}\n（來自「等一個家」，資料來源：農業部動物認領養開放資料）`;
+      `${a.album_file ? `\n照片：${a.album_file}` : ''}\n\n用「等一個家」看全台收容所等家的狗狗：${APP_URL}\n（資料來源：農業部動物認領養開放資料）`;
     try {
       if (navigator.share) { await navigator.share({ text }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -315,7 +319,7 @@
   load().then(({ list, from, fetched, error }) => {
     all = list;
     shelterLatest = {};
-    all.forEach((a) => { const d = dayNum(a.animal_update); if (d != null && (shelterLatest[a.shelter_name] ?? -1) < d) shelterLatest[a.shelter_name] = d; });
+    all.forEach((a) => { const d = updDay(a); if (d != null && (shelterLatest[a.shelter_name] ?? -1) < d) shelterLatest[a.shelter_name] = d; });
     const newest = all.reduce((m, a) => (a.animal_update > m ? a.animal_update : m), '');
     const when = new Date(fetched);
     $('#stat').textContent = `今天全台有 ${all.length.toLocaleString()} 隻狗狗在等家・資料 ${newest ? md(newest) : '—'} 更新` + (from === 'old-cache' ? `（離線，顯示 ${when.getMonth() + 1}/${when.getDate()} 的資料）` : '');

@@ -354,3 +354,5 @@ h1 { font-size: 23px; letter-spacing: 3px; }
 @keyframes sp-bob { 50% { transform: translateY(-4px); } }
 @keyframes sp-dot { 0%, 60%, 100% { background: #ead9c6; transform: none; } 30% { background: var(--accent); transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .sp-dog canvas, .sp-dots i { animation: none; } }
+/* 按鈕（含「打電話」這種 <a>）文字上下置中 */
+.pbtn { display: inline-flex; align-items: center; justify-content: center; line-height: 1.2; }

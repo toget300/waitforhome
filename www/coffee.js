@@ -10,26 +10,15 @@
     coffee_30: { amount: 30, name: '超商咖啡', icon: '☕' },
     coffee_90: { amount: 90, name: '咖啡店拿鐵', icon: '🥤' }
   };
-  const KEY = 'wfh-coffee', FAKE_KEY = 'wfh-fakeStore';
-  const FAKE_MODES = ['success', 'cancel', 'error', 'pending'];
+  const KEY = 'wfh-coffee';
   const ls = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
     del(k) { try { localStorage.removeItem(k); } catch (e) {} }
   };
-  function fakeMode() {
-    try {
-      const q = new URLSearchParams(location.search).get('fakeStore');
-      if (q === 'off') ls.del(FAKE_KEY);
-      else if (q && FAKE_MODES.includes(q)) ls.set(FAKE_KEY, q);
-    } catch (e) {}
-    const m = ls.get(FAKE_KEY);
-    return FAKE_MODES.includes(m) ? m : null;
-  }
   const CAP = window.Capacitor;
   const IOS = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform() && CAP.getPlatform() === 'ios');
   const NP = () => CAP && CAP.Plugins && CAP.Plugins.NativePurchases;
-  const fake = IOS ? null : fakeMode();
   const prices = {};
   let available = false;
 
@@ -63,10 +52,6 @@
     return n;
   }
   async function init() {
-    if (fake) {
-      if (fake !== 'error') { available = true; Object.keys(ITEMS).forEach((k) => { prices[k] = 'NT$' + ITEMS[k].amount; }); }
-      return;
-    }
     const np = NP();
     if (!IOS || !np) return;
     try { await np.configure({ autoFinishTransactions: false }); } catch (e) {}
@@ -80,13 +65,6 @@
     if (await recover()) render();
   }
   async function buy(id) {
-    if (fake) {
-      await new Promise((r) => setTimeout(r, 350));
-      if (fake === 'cancel') return 'cancel';
-      if (fake === 'pending') return 'pending';
-      grant(id, 'fake-' + Date.now());
-      return 'ok';
-    }
     let tx;
     try {
       tx = await NP().purchaseProduct({ productIdentifier: id, productType: 'inapp', isConsumable: true, autoAcknowledgePurchases: false });
