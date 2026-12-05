@@ -6,26 +6,49 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   // ================= 地圖 =================
-  // 邏輯畫布 100×140，經緯度等距投影（經度 × cos23.5°）
-  const MW = 100, MH = 140, LNG0 = 119.3, LAT1 = 25.4, PPD = MH / 3.6, KX = PPD * 0.917;
+  // 邏輯畫布 120×174，經緯度等距投影（經度 × cos23.5°），整數倍放大；規格見 畫風規格.md「台灣地圖」
+  const MW = 120, MH = 174, LNG0 = 119.3, LAT1 = 25.52, PPD = 168 / 3.6, KX = PPD * 0.917;
   const proj = (lng, lat) => [(lng - LNG0) * KX, (LAT1 - lat) * PPD];
+  const P = (arr) => arr.map(([a, b]) => proj(a, b));
 
-  // 台灣本島海岸線（大約，順時針從富貴角開始）
-  const COAST = [
-    [121.54, 25.30], [121.74, 25.15], [121.94, 25.01], [121.84, 24.86], [121.87, 24.60], [121.80, 24.42], [121.66, 24.10],
-    [121.62, 23.95], [121.52, 23.60], [121.42, 23.18], [121.25, 22.92], [121.15, 22.74], [120.92, 22.38], [120.87, 22.05],
-    [120.85, 21.90], [120.72, 21.93], [120.70, 22.08], [120.62, 22.30], [120.45, 22.45], [120.28, 22.58], [120.18, 22.88],
-    [120.13, 23.02], [120.06, 23.15], [120.10, 23.32], [120.14, 23.45], [120.15, 23.62], [120.20, 23.80], [120.30, 23.94],
-    [120.40, 24.08], [120.50, 24.26], [120.58, 24.40], [120.68, 24.52], [120.84, 24.68], [120.92, 24.82], [121.04, 25.03],
-    [121.25, 25.10], [121.40, 25.17], [121.47, 25.25],
-  ].map(([a, b]) => proj(a, b));
-  // 中央山脈稜線
-  const RIDGE = [[121.58, 24.85], [121.30, 24.40], [121.10, 23.90], [120.98, 23.45], [120.88, 22.95], [120.82, 22.40]].map(([a, b]) => proj(a, b));
-  const PENGHU = proj(119.60, 23.57);
-  // 金門、馬祖在範圍外，放在左上角的小框
+  // 台灣本島海岸線（順時針，從富貴角開始，約 80 點）
+  const COAST = P([
+    [121.537, 25.297], [121.60, 25.27], [121.64, 25.23], [121.69, 25.205], [121.73, 25.16], [121.76, 25.145], [121.80, 25.14],
+    [121.86, 25.12], [121.925, 25.125], [121.96, 25.06], [122.005, 25.01], [121.93, 24.96], [121.86, 24.89], [121.84, 24.82],
+    [121.83, 24.74], [121.84, 24.66], [121.87, 24.60], [121.85, 24.55], [121.81, 24.47], [121.78, 24.38], [121.75, 24.30],
+    [121.71, 24.20], [121.66, 24.10], [121.62, 24.00], [121.60, 23.92], [121.56, 23.80], [121.53, 23.68], [121.51, 23.58],
+    [121.48, 23.46], [121.43, 23.30], [121.39, 23.17], [121.33, 23.05], [121.27, 22.94], [121.20, 22.84], [121.15, 22.75],
+    [121.07, 22.67], [121.00, 22.58], [120.95, 22.48], [120.91, 22.37], [120.89, 22.25], [120.88, 22.13], [120.87, 22.03],
+    [120.86, 21.95], [120.84, 21.90], [120.80, 21.925], [120.745, 21.92], [120.72, 21.96], [120.74, 22.01], [120.71, 22.07],
+    [120.69, 22.15], [120.66, 22.24], [120.60, 22.34], [120.54, 22.40], [120.48, 22.44], [120.43, 22.48], [120.37, 22.52],
+    [120.31, 22.57], [120.27, 22.63], [120.25, 22.70], [120.22, 22.80], [120.18, 22.89], [120.15, 22.98], [120.12, 23.06],
+    [120.08, 23.13], [120.08, 23.20], [120.10, 23.28], [120.13, 23.37], [120.13, 23.45], [120.14, 23.53], [120.16, 23.62],
+    [120.19, 23.70], [120.23, 23.79], [120.29, 23.87], [120.33, 23.93], [120.39, 24.02], [120.44, 24.10], [120.50, 24.20],
+    [120.54, 24.28], [120.59, 24.37], [120.63, 24.44], [120.68, 24.52], [120.75, 24.60], [120.82, 24.67], [120.88, 24.74],
+    [120.92, 24.81], [120.97, 24.87], [121.03, 24.93], [121.08, 25.01], [121.14, 25.07], [121.21, 25.11], [121.28, 25.13],
+    [121.35, 25.15], [121.40, 25.17], [121.44, 25.21], [121.48, 25.26],
+  ]);
+  // 山脈：稜線、高度 0–1、寬度（邏輯 px）
+  const RANGES = [
+    { pts: P([[121.66, 24.80], [121.45, 24.52], [121.28, 24.22], [121.16, 23.92], [121.06, 23.60], [120.98, 23.30], [120.93, 23.00], [120.90, 22.75]]), h: 1, w: 9 },
+    { pts: P([[120.90, 22.80], [120.87, 22.45], [120.84, 22.10]]), h: 0.5, w: 6 }, // 南段（大武山以南漸低）
+    { pts: P([[121.42, 24.78], [121.24, 24.50], [121.10, 24.30], [121.00, 24.15]]), h: 0.85, w: 6 }, // 雪山山脈
+    { pts: P([[121.02, 23.70], [120.96, 23.47], [120.90, 23.25]]), h: 1, w: 5 }, // 玉山
+    { pts: P([[120.82, 23.75], [120.74, 23.48], [120.66, 23.18]]), h: 0.5, w: 4.5 }, // 阿里山
+    { pts: P([[121.50, 23.85], [121.40, 23.50], [121.28, 23.17], [121.20, 22.92]]), h: 0.42, w: 3 }, // 海岸山脈
+    { pts: P([[121.50, 25.20], [121.58, 25.16]]), h: 0.38, w: 3.5 }, // 大屯山
+  ];
+  const RIVERS = [
+    P([[121.56, 24.96], [121.51, 25.04], [121.47, 25.10], [121.42, 25.17]]), // 淡水河
+    P([[121.02, 23.82], [120.85, 23.80], [120.66, 23.83], [120.48, 23.84], [120.30, 23.86]]), // 濁水溪
+    P([[120.74, 23.00], [120.64, 22.80], [120.55, 22.62], [120.47, 22.48]]), // 高屏溪
+  ];
+  const LAKE = proj(120.92, 23.86); // 日月潭
+  const PENGHU = P([[119.57, 23.62], [119.61, 23.56], [119.55, 23.52], [119.51, 23.58], [119.53, 23.66]]);
+  // 金門、馬祖在範圍外，放在左上角的小框（座標是框內示意）
   const INSETS = [
-    { name: '馬祖', box: [3, 3, 24, 15], island: [14, 10, 3.2, 2.2], county: '連江縣' },
-    { name: '金門', box: [3, 22, 24, 15], island: [13, 30, 5, 2.6], county: '金門縣' },
+    { name: '馬祖', box: [3, 3, 30, 19], county: '連江縣', isles: [[13, 14, 3.2, 2], [20, 11, 2.4, 1.6], [26, 16, 1.5, 1.1], [9, 18, 1.2, 1]], at: [14, 13] },
+    { name: '金門', box: [3, 26, 30, 19], county: '金門縣', isles: [[20, 37, 6.5, 3], [11, 38, 2.6, 2], [26, 35, 2.2, 1.8]], at: [20, 36] },
   ];
 
   // 收容所大約位置（鄉鎮層級）；找不到就用縣市中心
@@ -41,19 +64,19 @@
     '雲林縣流浪動物收容所': [120.53, 23.70], '嘉義市動物保護教育園區': [120.45, 23.48], '嘉義縣動物保護教育園區': [120.40, 23.56],
     '臺南市動物之家灣裡站': [120.19, 22.93], '臺南市動物之家善化站': [120.30, 23.13], '高雄市壽山動物保護教育園區': [120.27, 22.64],
     '高雄市燕巢動物保護關愛園區': [120.37, 22.80], '屏東縣公立犬貓中途之家': [120.55, 22.65], '宜蘭縣流浪動物中途之家': [121.78, 24.68],
-    '花蓮縣狗貓躍動園區': [121.58, 23.95], '臺東縣動物收容中心': [121.12, 22.78], '澎湖縣流浪動物收容中心': [119.60, 23.57],
+    '花蓮縣狗貓躍動園區': [121.58, 23.95], '臺東縣動物收容中心': [121.12, 22.78], '澎湖縣流浪動物收容中心': [119.58, 23.58],
   };
   const COUNTY_POS = {
     臺北市: [121.56, 25.04], 新北市: [121.46, 25.01], 基隆市: [121.73, 25.12], 桃園市: [121.25, 24.95], 新竹市: [120.95, 24.80],
     新竹縣: [121.05, 24.80], 苗栗縣: [120.85, 24.53], 臺中市: [120.68, 24.15], 彰化縣: [120.54, 24.05], 南投縣: [120.80, 23.90],
     雲林縣: [120.48, 23.70], 嘉義市: [120.45, 23.48], 嘉義縣: [120.45, 23.45], 臺南市: [120.22, 23.00], 高雄市: [120.32, 22.70],
-    屏東縣: [120.55, 22.60], 宜蘭縣: [121.75, 24.70], 花蓮縣: [121.60, 23.95], 臺東縣: [121.12, 22.78], 澎湖縣: [119.60, 23.57],
+    屏東縣: [120.55, 22.60], 宜蘭縣: [121.75, 24.70], 花蓮縣: [121.60, 23.95], 臺東縣: [121.12, 22.78], 澎湖縣: [119.58, 23.58],
   };
   const countyOf = (name, addr) => (addr || name || '').replace(/^台/, '臺').slice(0, 3);
   function posOf(name, addr) {
     const c = countyOf(name, addr);
     const inset = INSETS.find((i) => i.county === c);
-    if (inset) return [inset.island[0] + 2, inset.island[1] - 3];
+    if (inset) return inset.at.slice();
     const ll = SHELTER_POS[name] || COUNTY_POS[c];
     return ll ? proj(...ll).map(Math.round) : null;
   }
@@ -77,54 +100,91 @@
     return d;
   }
   const hash = (x, y) => { let h = x * 374761393 + y * 668265263; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+  // 平滑雜訊（格點 6px，雙線性內插）
+  function noise(x, y) {
+    const s = 6, gx = Math.floor(x / s), gy = Math.floor(y / s), fx = x / s - gx, fy = y / s - gy;
+    const a = hash(gx, gy), b = hash(gx + 1, gy), c = hash(gx, gy + 1), d = hash(gx + 1, gy + 1);
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
 
+  // 色票：每一層 3 階（亮＝左上受光、本色、暗）
+  const PAL = {
+    deep: '#86c8de', sea: '#8ccbe0', shallow: '#a9dcea', glint: '#d6f0f6', coast: '#2f5d73', sand: '#ecdcab', river: '#5aa9cf',
+    low: ['#9bd27c', '#86c06a', '#71aa59'], hill: ['#86c06a', '#7cb662', '#71aa59'], mtn: ['#79b45f', '#6fa859', '#669d53'],
+  };
   let baseMap = null;
   function drawBase() {
     const c = document.createElement('canvas'); c.width = MW; c.height = MH;
     const g = c.getContext('2d');
-    const land = Array.from({ length: MH }, () => Array(MW).fill(false));
+    const land = Array.from({ length: MH }, () => new Uint8Array(MW));
+    const ht = Array.from({ length: MH }, () => new Float32Array(MW));
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       const px = x + 0.5, py = y + 0.5;
-      land[y][x] = inside(COAST, px, py) || Math.hypot((px - PENGHU[0]) / 2.4, (py - PENGHU[1]) / 3.2) <= 1;
+      if (inside(COAST, px, py) || inside(PENGHU, px, py)) land[y][x] = 1;
     }
-    INSETS.forEach(({ island: [cx, cy, rx, ry] }) => {
-      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry) <= 1) land[y][x] = true;
-    });
-    const isLand = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && land[y][x];
+    INSETS.forEach(({ isles }) => isles.forEach(([cx, cy, rx, ry]) => {
+      for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (Math.hypot((x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry) <= 1) land[y][x] = 1;
+    }));
+    const isLand = (x, y) => x >= 0 && y >= 0 && x < MW && y < MH && land[y][x] === 1;
+    for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+      if (!land[y][x]) continue;
+      let h = 0;
+      RANGES.forEach((r) => { const d = distToLine(r.pts, x + 0.5, y + 0.5); h = Math.max(h, r.h * Math.exp(-((d / r.w) ** 2))); });
+      ht[y][x] = h * (0.72 + 0.36 * noise(x, y));
+    }
+    const H = (x, y) => (isLand(x, y) ? ht[y][x] : 0);
+    const nearLand = (x, y, r) => { for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r && isLand(x + dx, y + dy)) return true; return false; };
     for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
       let col;
       if (!land[y][x]) {
-        const nearLand = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => isLand(x + dx, y + dy));
-        col = nearLand ? '#2f5d73' : (hash(x, y) < 0.025 && (x + y) % 3 === 0 ? '#bfe3ee' : '#8ccbe0');
+        if (nearLand(x, y, 1)) col = PAL.coast;
+        else if (nearLand(x, y, 3)) col = PAL.shallow;
+        else if (hash(x, y) < 0.012 && y % 2 === 0) col = PAL.glint;
+        else col = noise(x + 50, y + 50) < 0.42 ? PAL.deep : PAL.sea;
+      } else if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !isLand(x + dx, y + dy))) {
+        col = PAL.sand;
       } else {
-        const edge = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !isLand(x + dx, y + dy));
-        const d = distToLine(RIDGE, x + 0.5, y + 0.5);
-        if (edge) col = '#e9d9a6';
-        else if (d < 2.2) col = hash(x, y) < 0.06 ? '#e8e4da' : hash(x, y) < 0.5 ? '#6f8458' : '#7d8f62';
-        else if (d < 6) col = hash(x, y) < 0.15 ? '#4f8a4a' : '#5d9a52';
-        else col = hash(x, y) < 0.08 ? '#86c06a' : '#79b45f';
+        const h = ht[y][x];
+        const band = h > 0.5 ? PAL.mtn : h > 0.25 ? PAL.hill : PAL.low;
+        const s = H(x + 1, y + 1) - H(x - 1, y - 1); // 往右下升高＝面向左上＝受光
+        const k = hash(x, y) < 0.07 ? 0 : hash(x, y) > 0.95 ? 2 : h > 0.25 && s < -0.08 ? 2 : 1;
+        col = band[k];
       }
       g.fillStyle = col; g.fillRect(x, y, 1, 1);
     }
+    // 河流與日月潭
+    g.fillStyle = PAL.river;
+    RIVERS.forEach((pts) => {
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) * 2);
+        for (let k = 0; k <= n; k++) {
+          const x = Math.floor(ax + ((bx - ax) * k) / n), y = Math.floor(ay + ((by - ay) * k) / n);
+          if (isLand(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => isLand(x + dx, y + dy) || ht[y][x] === 0)) g.fillRect(x, y, 1, 1);
+        }
+      }
+    });
+    g.fillRect(Math.floor(LAKE[0]), Math.floor(LAKE[1]), 2, 2);
     // 小框
-    g.strokeStyle = '#2f5d73'; g.lineWidth = 1;
-    INSETS.forEach(({ box: [x, y, w, h] }) => g.strokeRect(x + 0.5, y + 0.5, w, h));
+    g.fillStyle = PAL.coast;
+    INSETS.forEach(({ box: [x, y, w, h] }) => { g.fillRect(x, y, w, 1); g.fillRect(x, y + h - 1, w, 1); g.fillRect(x, y, 1, h); g.fillRect(x + w - 1, y, 1, h); });
     return c;
   }
 
-  // 房子圖示 5×5
-  const HOUSE = ['..r..', '.rrr.', 'rrrrr', '.wdw.', '.wdw.'];
+  // 房子圖示 7×6（屋頂、煙囪、門窗），腳底在 y
+  const HOUSE = ['...r.c.', '..rrrc.', '.rrrrr.', 'rrrrrrr', '.wwdww.', '.wndnw.'];
   function drawHouse(g, x, y, stale, hot) {
+    const roof = stale ? ['#b4aca3', '#9c948c'] : hot ? ['#ffc84a', '#ffb020'] : ['#f0705a', '#e0503c'];
     HOUSE.forEach((row, j) => [...row].forEach((ch, i) => {
       if (ch === '.') return;
-      g.fillStyle = ch === 'r' ? (stale ? '#9c948c' : hot ? '#ffb020' : '#e0503c') : ch === 'w' ? '#fff8e8' : '#5a3a2a';
-      g.fillRect(x - 2 + i, y - 4 + j, 1, 1);
+      g.fillStyle = ch === 'r' ? (i + j < 5 ? roof[0] : roof[1]) : ch === 'c' ? '#7a5240' : ch === 'w' ? '#fff8e8' : ch === 'n' ? '#8fc6e8' : '#5a3a2a';
+      g.fillRect(x - 3 + i, y - 6 + j, 1, 1);
     }));
-    g.fillStyle = '#3b2f2a';
-    for (let i = -3; i <= 3; i++) { g.fillRect(x + i, y + 1, 1, 1); }
+    g.fillStyle = 'rgba(30,40,30,.28)';
+    for (let i = -2; i <= 3; i++) g.fillRect(x + i, y, 1, 1); // 影子往右
   }
 
-  let shelters = [];
+  let shelters = [], groups = [];
   function collect() {
     const map = new Map();
     window.WFH.dogs().forEach((a) => {
@@ -138,6 +198,12 @@
     const cy = {};
     shelters.forEach((s) => { const y = ISLES.includes(s.county) ? 1000 + ISLES.indexOf(s.county) : s.pos ? s.pos[1] : 999; cy[s.county] = Math.min(cy[s.county] ?? Infinity, y); });
     shelters.sort((a, b) => cy[a.county] - cy[b.county] || a.county.localeCompare(b.county) || b.dogs.length - a.dogs.length);
+    // 太近的房子合成一棟，標數字（點了再選）
+    groups = [];
+    shelters.filter((s) => s.pos).slice().sort((a, b) => b.dogs.length - a.dogs.length).forEach((s) => {
+      const gp = groups.find((g) => Math.abs(g.pos[0] - s.pos[0]) < 5 && Math.abs(g.pos[1] - s.pos[1]) < 4);
+      if (gp) gp.list.push(s); else groups.push({ pos: s.pos, list: [s] });
+    });
   }
 
   let mapScale = 3, hotName = null;
@@ -145,21 +211,38 @@
     if (!baseMap) baseMap = drawBase();
     collect();
     const cv = $('#twmap');
-    const avail = Math.min(window.innerWidth - 24, 480);
+    const avail = Math.min(window.innerWidth - 28, 480);
     mapScale = Math.max(2, Math.floor(avail / MW));
-    cv.width = MW * mapScale; cv.height = MH * mapScale;
-    cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
+    const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
+    const S = mapScale * dpr;
+    cv.width = MW * S; cv.height = MH * S;
+    cv.style.width = MW * mapScale + 'px'; cv.style.height = MH * mapScale + 'px';
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
-    // 先畫到 1 倍的暫存，再整數放大
     const tmp = document.createElement('canvas'); tmp.width = MW; tmp.height = MH;
     const tg = tmp.getContext('2d');
     tg.drawImage(baseMap, 0, 0);
-    shelters.filter((s) => s.pos).sort((a, b) => a.pos[1] - b.pos[1]).forEach((s) => drawHouse(tg, s.pos[0], s.pos[1], s.stale, s.name === hotName));
+    groups.slice().sort((a, b) => a.pos[1] - b.pos[1]).forEach((gp) =>
+      drawHouse(tg, gp.pos[0], gp.pos[1], gp.list.every((s) => s.stale), gp.list.some((s) => s.name === hotName)));
     g.drawImage(tmp, 0, 0, cv.width, cv.height);
-    // 小框文字
-    g.fillStyle = '#2f5d73'; g.font = `${Math.max(10, mapScale * 3.4)}px sans-serif`; g.textBaseline = 'top';
-    INSETS.forEach(({ name, box: [x, y] }) => g.fillText(name, (x + 2) * mapScale, (y + 1.5) * mapScale));
+    // 文字（高解析度直接畫，不放大，才不會糊）
+    const label = (txt, x, y, size, color, align = 'left', weight = 700) => {
+      g.font = `${weight} ${size * dpr}px -apple-system, "PingFang TC", "Microsoft JhengHei UI", sans-serif`;
+      g.textAlign = align; g.textBaseline = 'middle';
+      g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineJoin = 'round';
+      g.strokeText(txt, x * S, y * S); g.fillStyle = color; g.fillText(txt, x * S, y * S);
+    };
+    INSETS.forEach(({ name, box: [x, y] }) => label(name, x + 2.5, y + 4, 11, PAL.coast));
+    label('澎湖', 13, 98, 11, PAL.coast, 'center');
+    label('台 灣 海 峽', 26, 148, 11, '#4f97b5', 'center', 500);
+    label('太 平 洋', 106, 126, 11, '#4f97b5', 'center', 500);
+    // 合併的房子：右上角數字
+    groups.filter((gp) => gp.list.length > 1).forEach((gp) => {
+      const cx = (gp.pos[0] + 4.5) * S, cyy = (gp.pos[1] - 7) * S, r = 4.3 * mapScale * dpr / 3 * 1.6;
+      g.fillStyle = '#3b2f2a'; g.beginPath(); g.arc(cx, cyy, r, 0, Math.PI * 2); g.fill();
+      g.font = `700 ${10 * dpr}px -apple-system, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#fff'; g.fillText(String(gp.list.length), cx, cyy + 0.5 * dpr);
+    });
     // 清單
     const total = shelters.reduce((n, s) => n + s.dogs.length, 0);
     $('#mapCount').textContent = `${shelters.length} 個收容所・${total.toLocaleString()} 隻狗狗（點地圖上的小房子）`;
@@ -174,9 +257,9 @@
   function pickAt(ev) {
     const cv = $('#twmap'), r = cv.getBoundingClientRect();
     const x = (ev.clientX - r.left) / mapScale, y = (ev.clientY - r.top) / mapScale;
-    const hits = shelters.filter((s) => s.pos && Math.hypot(s.pos[0] - x, s.pos[1] - 2 - y) <= 5)
-      .sort((a, b) => Math.hypot(a.pos[0] - x, a.pos[1] - 2 - y) - Math.hypot(b.pos[0] - x, b.pos[1] - 2 - y));
-    return hits;
+    const d = (gp) => Math.hypot(gp.pos[0] + 0.5 - x, gp.pos[1] - 3 - y);
+    const near = groups.filter((gp) => d(gp) <= 6).sort((a, b) => d(a) - d(b));
+    return near.length ? near[0].list : [];
   }
 
   function choose(hits) {
@@ -278,13 +361,14 @@
     park.dogs.forEach((d) => {
       d.t -= dt; if (d.bang > 0) d.bang -= dt;
       if (d.state === 'held') {
-        d.lift += (10 - d.lift) * Math.min(1, dt * 14);
-        d.ft += dt; if (d.ft > 0.07) { d.ft = 0; d.frame = (d.frame + 1) % 4; }
+        swing(d, dt);
       } else if (d.state === 'fall') {
-        d.vz -= 520 * dt; d.lift += d.vz * dt;
+        d.vz -= GRAV * dt; d.lift += d.vz * dt;
+        d.rot = (d.rot || 0) * Math.exp(-9 * dt);
+        if (d.vx) { d.x += d.vx * dt; d.vx *= Math.exp(-2 * dt); if (d.vx > 1) d.dir = 1; else if (d.vx < -1) d.dir = -1; clampIn(d); }
         if (d.lift <= 0) {
           if (!d.bounced && d.vz < -60) { d.bounced = true; d.vz = -d.vz * 0.35; d.lift = 0.01; buzz(); }
-          else { d.lift = 0; d.vz = 0; d.state = 'happy'; d.t = 1.2; d.frame = 0; puff(d.x, d.y); }
+          else { d.lift = 0; d.vz = 0; d.vx = 0; d.rot = 0; d.state = 'happy'; d.t = 1.2; d.frame = 0; puff(d.x, d.y); }
         }
       } else if (d.state === 'pet') {
         d.ft += dt; if (d.ft > 0.12) { d.ft = 0; d.frame = d.frame ? 0 : 1; }
@@ -349,6 +433,84 @@
   function buzz() {
     try { const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics; if (H) H.impact({ style: 'LIGHT' }); } catch {}
   }
+  // ---- 拎起來：抓後頸，身體像鐘擺一樣吊著晃 ----
+  const HANG = 26, GRAV = 520;
+  function pivotOf(d) {
+    if (d.piv) return d.piv;
+    const img = d.f.stand, b = d.f.bbox, g = img.getContext('2d');
+    const data = g.getImageData(0, 0, img.width, img.height).data, mid = (b.x0 + b.x1) / 2;
+    let top = null;
+    for (let y = 0; y < img.height && !top; y++) for (let x = img.width - 1; x >= mid; x--) if (data[(y * img.width + x) * 4 + 3]) { top = { x, y }; break; }
+    const p = top ? { x: Math.max(mid, top.x - 2), y: top.y + 3 } : { x: b.x1 - 5, y: b.y0 + 3 };
+    const c = { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+    d.piv = { p, c, L: Math.max(6, Math.hypot(c.x - p.x, c.y - p.y)) };
+    return d.piv;
+  }
+  // 被拎著用正面垂吊的姿勢（hang）：捏點在頭頂正中間後方（後頸），身體自然垂直
+  function scruffOf(d) {
+    if (d.scruff) return d.scruff;
+    const img = d.f.hang, g = img.getContext('2d'), data = g.getImageData(0, 0, img.width, img.height).data;
+    let x0 = img.width, x1 = 0, y0 = img.height, y1 = 0, topC = 0;
+    for (let y = 0; y < img.height; y++) for (let x = 0; x < img.width; x++) if (data[(y * img.width + x) * 4 + 3]) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+    const mx = Math.round((x0 + x1) / 2);
+    while (topC < img.height && !data[(topC * img.width + mx) * 4 + 3]) topC++;
+    const p = { x: mx + 0.5, y: topC + 1 }, c = { x: (x0 + x1 + 1) / 2, y: (y0 + y1 + 1) / 2 };
+    d.scruff = { p, c, L: Math.max(6, c.y - p.y), x0, x1, y0, y1 };
+    return d.scruff;
+  }
+  function grab(d) {
+    const { L } = scruffOf(d), hx = d.x, hy = d.y - HANG;
+    // 一拎起來身體先往行進方向甩一下，再自己盪回垂直
+    const a0 = 0.35 * (d.dir > 0 ? 1 : -1);
+    d.B = { x: hx - L * Math.sin(a0), y: hy + L * Math.cos(a0) }; d.Bp = { ...d.B };
+    d.delta = a0; d.omega = 0; d.phi = a0; d.paddle = 0; d.ft = 0;
+  }
+  function swing(d, dt) {
+    const { L } = scruffOf(d), hx = d.x, hy = d.y - HANG, k = Math.min(dt, 1 / 30);
+    const damp = Math.exp(-2.2 * k);
+    let nx = d.B.x + (d.B.x - d.Bp.x) * damp, ny = d.B.y + (d.B.y - d.Bp.y) * damp + GRAV * k * k;
+    d.Bp = d.B;
+    let ang = Math.atan2(-(nx - hx), ny - hy);
+    ang = Math.max(-1.0, Math.min(1.0, ang));       // 最多甩到約 57°，不會翻過頭
+    d.B = { x: hx - Math.sin(ang) * L, y: hy + Math.cos(ang) * L };
+    const delta = ang;
+    let dd = delta - d.delta; if (dd > Math.PI) dd -= 2 * Math.PI; if (dd < -Math.PI) dd += 2 * Math.PI;
+    d.omega = dd / k; d.delta = delta; d.phi = delta;
+    d.vx = Math.max(-140, Math.min(140, (d.B.x - d.Bp.x) / k));
+    // 像被捏後頸的貓：全身放軟不掙扎；晃的時候前腳跟著輕輕擺，靜下來偶爾瞇眼甩一下尾巴
+    d.ft += dt;
+    if (Math.abs(d.omega) > 1.6) { if (d.ft > 0.16) { d.ft = 0; d.paddle = d.paddle === 1 ? 0 : 1; } }
+    else if (d.ft > 0.7) { d.ft = 0; d.paddle = d.paddle !== 3 && Math.random() < 0.35 ? 3 : 0; }
+  }
+  function release(d) {
+    const { c } = pivotOf(d);
+    d.rot = (d.phi || 0) * 0.5;
+    d.x = d.B.x;                      // 落在身體正下方
+    d.lift = Math.max(2, d.y - DogSprite.FOOT + c.y - d.B.y);
+    d.vz = 0; d.state = 'fall';
+  }
+
+  // 捏著後頸的手指（拇指＋食指），指尖中間夾著一小撮皮
+  const HAND = [
+    '..oooo..',
+    '.ossssoo',
+    'osssssso',
+    'osshssso',
+    'ossoosso',
+    '.os..so.',
+    '.oo..oo.',
+  ];
+  function pinch(g, x, y, img, p) {
+    const col = { o: '#6b4630', s: '#f3cfa6', h: '#fbe3c8' };
+    let fur = null;
+    try { const d = img.getContext('2d').getImageData(Math.floor(p.x), p.y + 1, 1, 1).data; if (d[3]) fur = `rgb(${d[0]},${d[1]},${d[2]})`; } catch {}
+    const ox = x - 4, oy = y - 6;
+    if (fur) { g.fillStyle = '#4a3326'; g.fillRect(ox + 2, oy + 4, 4, 3); g.fillStyle = fur; g.fillRect(ox + 3, oy + 4, 2, 3); }
+    HAND.forEach((row, j) => [...row].forEach((c, i) => { if (col[c]) { g.fillStyle = col[c]; g.fillRect(ox + i, oy + j, 1, 1); } }));
+  }
+
   function spriteOf(d) {
     const f = d.f, w = d.frame;
     const restFrame = () => d.pose === 'sit' ? (w ? f.sitWag : d.blinkT < 0 ? f.sitBlink : f.sit)
@@ -358,6 +520,7 @@
       case 'idle': case 'pet': return restFrame();
       case 'happy': return w ? f.wag : f.stand;
       case 'fall': return f.stand;
+      case 'held': return d.paddle === 1 ? f.hang1 : d.paddle === 3 ? f.hang2 : f.hang;
       case 'run': case 'come': return d.frame % 2 ? f.run2 : f.run1;
       case 'smile': return w ? f.smileHappy : f.smile;
       case 'wave': return w ? f.wave2 : f.wave1;
@@ -368,15 +531,33 @@
     const cv = $('#parkCanvas'), g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     g.drawImage(park.bg, 0, 0);
-    const sorted = park.dogs.slice().sort((a, b) => a.y - b.y);
+    const sorted = park.dogs.slice().sort((a, b) => (a.state === 'held') - (b.state === 'held') || a.y - b.y);   // 拎著的狗永遠畫在最上面
     sorted.forEach((d) => {
       const img = spriteOf(d), b = img.bb || d.f.bbox, a0 = d.f.bbox;
       const cx = (a0.x0 + a0.x1) / 2;
       const ox = Math.round(d.x - cx), oy = Math.round(d.y - d.lift - DogSprite.FOOT);
       // 地面影子（往右偏 2px；抱起來時變小）
-      const sw = Math.max(4, Math.round((b.x1 - b.x0) * 0.7 * (1 - d.lift / 30))), sy = Math.round(d.y) + 1;
+      const held = d.state === 'held' && d.B;
+      const lift = held ? HANG : d.lift, sx0 = held ? d.B.x : d.x;
+      const sw = Math.max(4, Math.round((b.x1 - b.x0) * 0.7 * (1 - Math.min(lift, 24) / 34))), sy = Math.round(d.y) + 1;
       g.fillStyle = '#6fae55';
-      g.fillRect(Math.round(d.x - sw / 2) + 2, sy, sw, 1); g.fillRect(Math.round(d.x - sw / 2) + 3, sy + 1, sw - 2, 1);
+      g.fillRect(Math.round(sx0 - sw / 2) + 2, sy, sw, 1); g.fillRect(Math.round(sx0 - sw / 2) + 3, sy + 1, sw - 2, 1);
+      if (held) {   // 手指捏著後頸，身體正面垂下、繞捏點晃
+        const s = scruffOf(d), hx = Math.round(d.x), hy = Math.round(d.y - HANG);
+        g.save(); g.translate(hx, hy); g.rotate(d.phi);
+        g.drawImage(img, -Math.round(s.p.x), -s.p.y); g.restore();
+        pinch(g, hx, hy, img, s.p);
+        d.box = { x: Math.round(d.B.x) - 8, y: hy - 6, w: 16, h: 32 };
+        return;
+      }
+      if (d.state === 'fall' && Math.abs(d.rot || 0) > 0.02) {   // 落下時把身體轉正
+        const { c } = pivotOf(d), px = ox + (d.dir > 0 ? c.x : DogSprite.W - c.x), py = oy + c.y;
+        g.save(); g.translate(px, py); g.rotate(d.rot); g.translate(-px, -py);
+        if (d.dir > 0) g.drawImage(img, ox, oy); else { g.translate(ox + DogSprite.W, oy); g.scale(-1, 1); g.drawImage(img, 0, 0); }
+        g.restore();
+        d.box = { x: ox + b.x0, y: oy + b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 };
+        return;
+      }
       d.box = d.dir > 0 ? { x: ox + b.x0, y: oy + b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 }
         : { x: ox + (DogSprite.W - 1 - b.x1), y: oy + b.y0, w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 };
       if (d.dir > 0) g.drawImage(img, ox, oy);
@@ -543,12 +724,12 @@
       const moved = Math.hypot(e.clientX - pr.sx, e.clientY - pr.sy);
       const p = toPark(e);
       if (pr.d && (pr.mode === 'press' || pr.mode === 'pet') && moved > 8) {
-        pr.mode = 'drag'; pr.d.state = 'held'; pr.d.bounced = false; cv.style.cursor = 'grabbing'; buzz();
+        pr.mode = 'drag'; pr.d.state = 'held'; pr.d.bounced = false; pr.d.asleep = false; cv.style.cursor = 'grabbing'; buzz();
+        pr.d.x = p.x; pr.d.y = p.y + HANG; clampIn(pr.d); grab(pr.d);
       }
       if (pr.mode === 'drag') {
-        const d = pr.d, nx = p.x + pr.offX;
-        if (Math.abs(nx - d.x) > 0.3) d.dir = nx > d.x ? 1 : -1;
-        d.x = nx; d.y = p.y + pr.offY; clampIn(d);
+        const d = pr.d;
+        d.x = p.x; d.y = p.y + HANG; clampIn(d);   // 手指捏著後頸，方向不變，身體跟著晃
       }
       if (!pr.d && moved > 10) pr.mode = 'none';
     });
@@ -557,7 +738,7 @@
       if (!pr || pr.id !== e.pointerId) return;
       park.press = null; cv.style.cursor = '';
       const d = pr.d;
-      if (d && pr.mode === 'drag') { d.state = 'fall'; d.vz = 0; }
+      if (d && pr.mode === 'drag') release(d);
       else if (d && pr.mode === 'pet') { d.state = 'idle'; d.t = 2 + Math.random() * 2; d.wagT = 1.5; }
       else if (d && pr.mode === 'press' && !cancelled) window.WFH.openDetail(d.a);
       else if (!d && pr.mode === 'press' && !cancelled) callDogs(pr.x, pr.y);

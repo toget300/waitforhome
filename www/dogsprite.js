@@ -164,7 +164,7 @@
 
     // 姿勢：stand（站／走）、run（衝）、sit（坐）、lie（趴）；face: side（側臉）、front（看鏡頭）
     const pose = t.pose || 'stand';
-    const front = t.face === 'front';
+    const front = t.face === 'front' || pose === 'hang';
     const ph = t.phase || 0;
     let [hx, hy, hrx, hry] = B.head;
     let legTop = B.legTop;
@@ -190,7 +190,49 @@
     let tailDone = false;
     let chestX = bx + brx * 0.55;
 
-    if (pose === 'sit') {
+    let hang = null;
+    if (pose === 'hang') {
+      // 被拎後頸：正臉、頭在上，身體直直垂下，前腳垂在兩側、後腳和尾巴往下吊
+      const C0 = 18, e = EARS[t.ear][earSize].length;
+      const rx = hrx * 1.12, ry = hry * 1.12;
+      hx = C0 + hrx * 0.2; hy = ry + Math.max(e - 2, 0) + 1.5;
+      // 像貓被捏後頸：全身放軟縮成一團——前腳軟軟收在胸前、後腳往上縮（膝蓋往兩側）、尾巴從兩腿間捲上來
+      const vrx = Math.max(2.5, bry * 0.95), lw = B.legW;
+      let vry = Math.max(3, brx * 0.62);
+      const headBot = hy + ry;
+      while (headBot + 2 * vry + 3 > H - 2 && vry > 3) vry -= 0.5;
+      const cy = headBot + vry - 1.5, bot = Math.round(cy + vry);
+      ellipse(C0, cy - vry * 0.3, vrx * 0.82, vry * 0.7, 'body');   // 肩膀被拎起來收窄
+      ellipse(C0, cy + vry * 0.2, vrx, vry * 0.82, 'body');          // 屁股圓圓垂著
+      const sway = ph === 1 ? 1 : 0;
+      const mark = (x, y, low, paw) => { x = Math.round(x); y = Math.round(y); if (y >= 0 && y < H && x >= 0 && x < W && grid[y][x]) { grid[y][x].low = low; grid[y][x].paw = paw; } };
+      const line = (x, y) => { x = Math.round(x); y = Math.round(y); if (y >= 0 && y < H && x >= 0 && x < W) grid[y][x] = { part: 'line' }; };
+      // 後腳：從屁股兩側往外縮起來（大腿外撇、腳掌朝下），在身體外面
+      [-1, 1].forEach((sd) => {
+        const xk = sd < 0 ? Math.floor(C0 - vrx) - 1 : Math.ceil(C0 + vrx);
+        const yk = bot - 2;
+        for (let i = 0; i < lw; i++) set(xk + sd * i, yk, 'leg', false, true);
+        for (let k = 1; k <= 2; k++) for (let i = 0; i < lw; i++) { set(xk + sd * i - sd, yk + k, 'leg', false, true); mark(xk + sd * i - sd, yk + k, k === 2, k === 2); }
+      });
+      // 尾巴：從兩腿中間垂下再往旁邊捲起來
+      if (t.tail !== 'none') {
+        const tx = Math.round(C0) - (t.wag ? 0 : 1);
+        set(tx, bot + 1, 'tail', false, true); set(tx, bot + 2, 'tail', false, true);
+        set(tx + (t.wag ? 1 : -1), bot + 3, 'tail', false, true); set(tx + (t.wag ? 2 : -2), bot + 2, 'tail', false, true);
+      }
+      // 前腳：軟軟地垂在胸前、兩腳靠在一起（畫在身體上，用細線分開）
+      const fy = Math.round(cy - vry * 0.55), fn = Math.max(3, Math.round(3 * B.k));
+      [-1, 1].forEach((sd) => {
+        const x0 = sd < 0 ? Math.round(C0) - lw - 1 + (sd < 0 ? sway : 0) : Math.round(C0) + 1 - (sd > 0 ? 0 : 0) + sway;
+        for (let k = 0; k <= fn; k++) for (let i = 0; i < lw; i++) { set(x0 + i, fy + k, 'leg', false, true); mark(x0 + i, fy + k, k >= fn - 1, k === fn); }
+        for (let k = 1; k <= fn; k++) line(sd < 0 ? x0 - 1 : x0 + lw, fy + k);   // 外側線
+        for (let i = 0; i < lw; i++) line(x0 + i, fy + fn + 1);                   // 腳掌下緣
+      });
+      for (let k = 1; k <= fn; k++) line(Math.round(C0) + sway - (0), fy + k);   // 兩腳中間的縫
+      tailDone = true;
+      chestX = C0;
+      hang = { cy, vrx, vry, top: headBot - 1 };
+    } else if (pose === 'sit') {
       const up = Math.round(bry * 0.65);
       hy -= up; hx -= 1;
       const hipX = bx - brx * 0.4, hipY = FOOT - bry * 1.05;
@@ -231,7 +273,7 @@
     if (!front && (t.ear === 'erect' || t.ear === 'semi')) stamp(earRows, earX + 2, earY, 'ear', true);
 
     // 脖子：從胸前上方到頭的膠囊
-    const nx0 = chestX, ny0 = (pose === 'stand' || pose === 'run' ? by - bry * 0.35 : pose === 'sit' ? by - bry * 0.9 : FOOT - bry * 1.3), nx1 = hx - 0.5, ny1 = hy + 0.5;
+    const nx0 = hang ? 17.5 : chestX, ny0 = hang ? hang.top + 1 : (pose === 'stand' || pose === 'run' ? by - bry * 0.35 : pose === 'sit' ? by - bry * 0.9 : FOOT - bry * 1.3), nx1 = hang ? 17.5 : hx - 0.5, ny1 = hy + 0.5;
     capsule(nx0, ny0, nx1, ny1, bry * 0.85, hry * 0.7, 'neck');
 
     let face;
@@ -250,6 +292,7 @@
       ellipse(c, hy + ry * 0.5, Math.max(1.6, rx * 0.5), Math.max(1.2, ry * 0.42), 'snout', false, true);
       const d = Math.max(1, Math.round(rx * 0.35));
       face = { front: true, c, d, ex: c + d, ey: Math.round(hy - ry * 0.3), ny: Math.round(hy + ry * 0.15), tipX: c + d + 3, sTop: Math.round(hy), sH: 2, hx: c, hy, hrx: rx, hry: ry, bx, by, brx, bry };
+      if (hang) Object.assign(face, { hang: true, bx: 18, by: hang.cy, brx: hang.vrx, bry: hang.vry });
     }
     // 招手：近側前腳舉到臉旁邊（畫在頭之後才看得到）
     if (pose === 'sit' && t.wave) {
@@ -312,10 +355,15 @@
   function roleAt(t, x, y, cell, f, R, patches) {
     const p = cell.part;
     const muzzle = p === 'snout' || (p === 'head' && x >= f.ex && y > f.ey + 1);
-    const chest = (p === 'neck' || p === 'body') && x >= f.bx + f.brx * 0.45 && y >= f.hy + f.hry * 0.5;
-    const belly = p === 'body' && y >= f.by + f.bry * 0.45 && x > f.bx - f.brx * 0.3;
-    const paw = p === 'leg' && y >= FOOT - 1;
-    const lowLeg = p === 'leg' && y >= FOOT - 3;
+    let chest = (p === 'neck' || p === 'body') && x >= f.bx + f.brx * 0.45 && y >= f.hy + f.hry * 0.5;
+    let belly = p === 'body' && y >= f.by + f.bry * 0.45 && x > f.bx - f.brx * 0.3;
+    let paw = p === 'leg' && y >= FOOT - 1;
+    let lowLeg = p === 'leg' && y >= FOOT - 3;
+    if (f.hang) {   // 被拎著（正面）：胸口、肚子在中線，腳掌在每隻腳最下面
+      chest = (p === 'neck' || p === 'body') && Math.abs(x + 0.5 - f.bx) <= 1.6 && y < f.by;
+      belly = p === 'body' && Math.abs(x + 0.5 - f.bx) <= 2.2 && y >= f.by;
+      paw = p === 'leg' && !!cell.paw; lowLeg = p === 'leg' && !!cell.low;
+    }
     const brow = p === 'head' && (x === f.ex || x === f.ex + 1) && y === f.ey - 1;
     switch (t.pattern) {
       case 'whiteMarks':
@@ -367,6 +415,7 @@
       const c = grid[y][x];
       if (!c) continue;
       if (c.part === 'inner') { out[y][x] = INNER; continue; }
+      if (c.part === 'line') { out[y][x] = COAT[t.main].o; continue; }
       if (c.part === 'earEdge') { out[y][x] = pal(roleAt(t, x, y, { part: 'ear' }, f, R, patches)).s; continue; }
       const role = roleAt(t, x, y, c, f, R, patches);
       if (role === 'S') { out[y][x] = STRIPE[t.main]; continue; }
@@ -428,7 +477,7 @@
     for (let x = 0; x < W; x++) if (px[FOOT][x]) { minX = Math.min(minX, x); maxX = Math.max(maxX, x); }
     ctx.fillStyle = SHADOW;
     const cx = (minX + maxX) / 2 + 2, rx = (maxX - minX) / 2 + 2;
-    for (let y = FOOT; y <= FOOT + 2; y++) for (let x = 0; x < W; x++) {
+    if (minX <= maxX && t.pose !== 'hang') for (let y = FOOT; y <= FOOT + 2; y++) for (let x = 0; x < W; x++) {
       const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - (FOOT + 1)) / 1.6;
       if (dx * dx + dy * dy <= 1 && !px[y][x]) ctx.fillRect(x * scale, y * scale, scale, scale);
     }
@@ -460,6 +509,7 @@
       lie: make({ pose: 'lie' }), lieWag: make({ pose: 'lie', wag: true }), sleep: make({ pose: 'lie', eyes: 'closed' }),
       smile: make({ pose: 'sit', face: 'front', mouth: 'open' }), smileHappy: make({ pose: 'sit', face: 'front', mouth: 'open', eyes: 'happy', wag: true }),
       wave1: make({ pose: 'sit', face: 'front', mouth: 'open', wave: 1 }), wave2: make({ pose: 'sit', face: 'front', mouth: 'open', wave: 2, wag: true }),
+      hang: make({ pose: 'hang' }), hang1: make({ pose: 'hang', phase: 1 }), hang2: make({ pose: 'hang', wag: true, eyes: 'happy' }),
       bbox: stand.bb, traits: t,
     };
   }
