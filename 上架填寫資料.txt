@@ -17,10 +17,19 @@
 ● 新來的、待最久、收藏
 看最近 7 天新上架的、等最久的狗狗；收藏喜歡的，下次打開會告訴你有哪些新來的、收藏的哪隻已離開清單。
 
+● 找走失的狗狗
+狗狗走丟了？輸入走失地點、日期、性別、體型、毛色和特徵，幫你從全台收容所裡找出可能是牠的狗狗，附上相似的理由。填過的條件會記住，之後新進的狗狗會標「新出現」。
+
+● 摸摸、抱抱、叫牠們過來
+拖曳把狗狗抱起來、長按摸摸頭、點草地叫牠們跑過來。狗狗會坐著、趴著、走來走去，偶爾對你笑或招手。
+
 ● 誠實標示資料狀態
 資料很久沒更新的收容所會標灰色，公告期中的狗狗標「待領回期」，提醒你前往前先打電話確認。
 
 不用註冊，收藏只存在你的手機。資料來源：農業部動物認領養開放資料。
+
+● 請作者喝杯咖啡
+等一個家是一個人做的。喜歡的話可以請作者喝杯超商咖啡（NT$30）或咖啡店拿鐵（NT$90）；這是給作者的心意，不是捐款給收容所，也不會解鎖功能。畫面下方有一條廣告，幫忙支付維護成本。
 
 【關鍵字】
 領養,認養,收容所,流浪狗,米克斯,狗狗,浪浪,動物之家,寵物,狗園,像素,地圖（逗號分隔、不加空格，總長 100 字元內）
@@ -28,16 +37,27 @@
 【類別】主要：生活風格　次要：參考
 【年齡分級】4+（問卷全部選「無」）
 【價格】免費
+【App 內購買項目】（已在 App Store Connect 建好，狀態「準備提交」；第一次要跟 App 版本一起送審）
+- coffee_30 消耗性　請作者喝杯超商咖啡　NT$30
+- coffee_90 消耗性　請作者喝杯咖啡店拿鐵　NT$90
+送審前每個品項還要補：審查截圖（App 裡咖啡卡片的畫面）、審查備註；並在 App 版本頁「App 內購買項目」勾選這兩個。
 【網址】
 隱私權政策：https://toget300.github.io/waitforhome-docs/privacy.html
+行銷網址：https://cyanarts.com（app-ads.txt 放在這個網域，AdMob 要用來驗證）
 支援：https://toget300.github.io/waitforhome-docs/
 【版權】2026 Cheng lung Fu
 
 【App 隱私權】
-是否從此 App 收集資料：否，我們不會從此 App 收集資料（沒有分析、廣告、帳號、當機回報）
+是否從此 App 收集資料：是（因為有 Google AdMob 廣告；我們自己沒有分析、帳號、當機回報）
+依 Google 官方對 AdMob 的建議勾選，全部「不會連結到使用者身分」、「不會用於追蹤」（不跳 ATT、只要非個人化廣告）：
+- 位置 › 大略位置：第三方廣告
+- 識別碼 › 裝置 ID：第三方廣告、分析
+- 使用資料 › 產品互動、廣告資料：第三方廣告、分析
+- 診斷 › 當機資料、效能資料、其他診斷資料：App 功能、分析
+送審前要再對一次 Google 最新的說明：https://developers.google.com/admob/ios/privacy/data-disclosure
 
 【銷售範圍】
 建議先不選「中國大陸」（中國區需要 ICP 備案）
 
 【審核備註】（送審前再依 SKILL.md 第 7 步補完整）
-No login required. The app shows dogs currently available for adoption at Taiwan's public animal shelters, using the Ministry of Agriculture's open data (data.moa.gov.tw, downloaded once a day) and shelter photos from pet.gov.tw. Tap a house on the map to open that shelter's dog park; tap any dog for details, photo, and a button to call the shelter. Switch between "dog park" and "catalogue" at the bottom left. Favourites are stored only on the device. No ads, no accounts, no tracking, no in-app purchases.
+No login required. The app shows dogs currently available for adoption at Taiwan's public animal shelters, using the Ministry of Agriculture's open data (data.moa.gov.tw, downloaded once a day) and shelter photos from pet.gov.tw. Tap a house on the map to open that shelter's dog park; tap any dog for details, photo, and a button to call the shelter. Switch between "dog park" and "catalogue" at the bottom left. Favourites are stored only on the device. "Find my lost dog" (top tab 找走失) matches the details you enter against shelter dogs, on the device only. A Google AdMob banner (non-personalised, no ATT prompt) sits at the bottom of the map and list screens. "Buy the author a coffee" (bottom of the map tab) offers two consumable in-app purchases, coffee_30 and coffee_90; they are tips to the developer, unlock nothing, and the app states they are not donations to shelters. No accounts, no tracking.

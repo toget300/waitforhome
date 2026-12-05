@@ -160,56 +160,142 @@
       }));
     };
     const [bx, by, brx, bry] = B.body;
-    const [hx, hy, hrx, hry] = B.head;
     const earSize = B.ear;
 
-    // 遠側：腳、耳朵（先畫，會被近側蓋住）
-    // 走路動作：phase 1 抬起近前腳＋遠後腳，phase 2 抬起近後腳＋遠前腳（抬起的腳短 1 格、下半段往前 1 格）
+    // 姿勢：stand（站／走）、run（衝）、sit（坐）、lie（趴）；face: side（側臉）、front（看鏡頭）
+    const pose = t.pose || 'stand';
+    const front = t.face === 'front';
     const ph = t.phase || 0;
-    const legs = (x0, far, lifted) => {
-      const bottom = lifted ? FOOT - 1 : FOOT, mid = B.legTop + Math.ceil((bottom - B.legTop) / 2);
-      for (let y = B.legTop; y <= bottom; y++) {
-        const dx = lifted && y >= mid ? 1 : 0;
+    let [hx, hy, hrx, hry] = B.head;
+    let legTop = B.legTop;
+    // 腳：x0 起點、far 遠側、bottomDx 腳底往前（+）或往後（−）、lift 腳底離地
+    const legs = (x0, far, bottomDx = 0, lift = 0, top = legTop) => {
+      const bottom = FOOT - lift;
+      for (let y = top; y <= bottom; y++) {
+        const dx = Math.round(bottomDx * (y - top) / Math.max(1, bottom - top));
         for (let i = 0; i < B.legW; i++) set(x0 + i + dx, y, 'leg', far, !far);
       }
-      set(x0 + B.legW + (lifted ? 1 : 0), bottom, 'leg', far, !far); // 腳掌往前一格
+      set(x0 + B.legW + bottomDx, bottom, 'leg', far, !far); // 腳掌往前一格
     };
-    legs(B.back + 2, true, ph === 1);
-    legs(B.front - 2, true, ph === 2);
-    const earRows = EARS[t.ear][earSize];
-    const earX = Math.round(hx - hrx * 0.55), earY = Math.round(hy - hry) - (t.ear === 'erect' ? earRows.length - 2 : t.ear === 'semi' ? earRows.length - 2 : 0);
-    if (t.ear === 'erect' || t.ear === 'semi') stamp(earRows, earX + 2, earY, 'ear', true);
+    const capsule = (x0, y0, x1, y1, r0, r1, part) => {
+      for (let k = 0; k <= 10; k++) { const tt = k / 10; const r = r0 * (1 - tt) + r1 * tt; ellipse(x0 + (x1 - x0) * tt, y0 + (y1 - y0) * tt, r, r, part); }
+    };
+    const groundTail = (xEnd) => {   // 坐、趴時尾巴平放在地上
+      if (t.tail === 'none') return;
+      if (t.tail === 'curl') return 'curl';
+      const len = Math.max(3, Math.round(4 * B.k)), y = FOOT - (t.wag ? 1 : 0);
+      for (let i = 0; i < len; i++) { set(xEnd - i, y, 'tail'); if (B.k >= 1 && i < len - 1) set(xEnd - i, y - 1, 'tail'); }
+      return 'flat';
+    };
+    let tailDone = false;
+    let chestX = bx + brx * 0.55;
 
-    // 身體、脖子、頭、口鼻
-    ellipse(bx, by, brx, bry, 'body');
-    // 脖子：從胸前上方到頭的膠囊
-    const nx0 = bx + brx * 0.55, ny0 = by - bry * 0.35, nx1 = hx - 0.5, ny1 = hy + 0.5;
-    for (let k = 0; k <= 10; k++) {
-      const tt = k / 10;
-      const r = (bry * 0.85) * (1 - tt) + (hry * 0.7) * tt;
-      ellipse(nx0 + (nx1 - nx0) * tt, ny0 + (ny1 - ny0) * tt, r, r, 'neck');
+    if (pose === 'sit') {
+      const up = Math.round(bry * 0.65);
+      hy -= up; hx -= 1;
+      const hipX = bx - brx * 0.4, hipY = FOOT - bry * 1.05;
+      const chX = bx + brx * 0.4, chY = by - bry * 0.45;
+      chestX = chX;
+      legTop = Math.round(chY + bry * 0.6);
+      legs(B.front - 3, true);                                    // 遠側前腳
+      ellipse(hipX, hipY, bry * 1.3, bry * 1.1, 'body');           // 屁股＋大腿
+      capsule(hipX, hipY - bry * 0.2, chX, chY, bry * 1.0, bry * 1.0, 'body');
+      ellipse(chX, chY, brx * 0.45, bry * 1.05, 'body');
+      for (let i = 0; i <= B.legW; i++) { set(Math.round(hipX + bry * 0.9) + i, FOOT, 'leg', false, true); set(Math.round(hipX + bry * 0.9) + i, FOOT - 1, 'leg', false, true); } // 後腳掌
+      legs(B.front - 1 + (t.wave ? -1 : 0), t.wave ? true : false);
+      if (groundTail(Math.round(hipX - bry * 1.3)) === 'flat') tailDone = true;
+    } else if (pose === 'lie') {
+      const ly = FOOT - bry * 0.95;
+      hy = FOOT - hry - bry * 0.45; hx += 1;
+      chestX = bx + brx * 0.6;
+      // 前腳往前平放（遠側高一格）
+      const pawEnd = Math.round(hx + hrx * (front ? 0.4 : 0.9));
+      for (let x = Math.round(bx + brx * 0.3); x <= pawEnd - 1; x++) set(x, FOOT - 1, 'leg', true);
+      ellipse(bx, ly, brx * 1.02, bry * 0.95, 'body');
+      ellipse(bx - brx * 0.5, FOOT - bry * 0.85, bry * 1.05, bry * 0.85, 'body');   // 後腿
+      for (let x = Math.round(bx + brx * 0.4); x <= pawEnd; x++) { set(x, FOOT, 'leg', false, true); if (B.k >= 1.1) set(x, FOOT - 1, 'leg', false, true); }
+      if (groundTail(Math.round(bx - brx * 1.0)) === 'flat') tailDone = true;
+    } else {
+      // 站、走、衝
+      const run = pose === 'run';
+      const far1 = run ? (ph === 1 ? [-3, 1] : [1, 1]) : [0, ph === 1 ? 1 : 0];
+      const far2 = run ? (ph === 1 ? [3, 1] : [-1, 1]) : [0, ph === 2 ? 1 : 0];
+      legs(B.back + 2, true, far1[0], far1[1]);
+      legs(B.front - 2, true, far2[0], far2[1]);
+      ellipse(bx, by, brx, bry, 'body');
     }
-    ellipse(hx, hy, hrx, hry, 'head', false, true);
-    const sLen = t.shortSnout ? 1 : B.snout, sH = B.snoutH;
-    const sx0 = Math.round(hx + hrx - 1.5), sTop = Math.round(hy - 0.3);
-    for (let y = sTop; y < sTop + sH; y++) for (let x = sx0; x <= sx0 + sLen; x++) set(x, y, 'snout', false, true);
-    const tipX = sx0 + sLen;
+
+    // 耳朵（遠側，側臉時）
+    const earRows = EARS[t.ear][earSize];
+    const earX = Math.round(hx - hrx * 0.55), earY = Math.round(hy - hry) - (t.ear === 'erect' || t.ear === 'semi' ? earRows.length - 2 : 0);
+    if (!front && (t.ear === 'erect' || t.ear === 'semi')) stamp(earRows, earX + 2, earY, 'ear', true);
+
+    // 脖子：從胸前上方到頭的膠囊
+    const nx0 = chestX, ny0 = (pose === 'stand' || pose === 'run' ? by - bry * 0.35 : pose === 'sit' ? by - bry * 0.9 : FOOT - bry * 1.3), nx1 = hx - 0.5, ny1 = hy + 0.5;
+    capsule(nx0, ny0, nx1, ny1, bry * 0.85, hry * 0.7, 'neck');
+
+    let face;
+    if (!front) {
+      ellipse(hx, hy, hrx, hry, 'head', false, true);
+      const sLen = t.shortSnout ? 1 : B.snout, sH = B.snoutH;
+      const sx0 = Math.round(hx + hrx - 1.5), sTop = Math.round(hy - 0.3);
+      for (let y = sTop; y < sTop + sH; y++) for (let x = sx0; x <= sx0 + sLen; x++) set(x, y, 'snout', false, true);
+      const tipX = sx0 + sLen;
+      const ex = Math.min(Math.round(hx + hrx * 0.2), tipX - 3), ey = Math.round(hy - hry * 0.35);
+      face = { ex, ey, tipX, sTop, sH, hx, hy, hrx, hry, bx, by, brx, bry };
+    } else {
+      // 正臉：左右對稱，中線在 c 的左邊
+      const c = Math.round(hx - hrx * 0.2), rx = hrx * 1.12, ry = hry * 1.12;
+      ellipse(c, hy, rx, ry, 'head', false, true);
+      ellipse(c, hy + ry * 0.5, Math.max(1.6, rx * 0.5), Math.max(1.2, ry * 0.42), 'snout', false, true);
+      const d = Math.max(1, Math.round(rx * 0.35));
+      face = { front: true, c, d, ex: c + d, ey: Math.round(hy - ry * 0.3), ny: Math.round(hy + ry * 0.15), tipX: c + d + 3, sTop: Math.round(hy), sH: 2, hx: c, hy, hrx: rx, hry: ry, bx, by, brx, bry };
+    }
+    // 招手：近側前腳舉到臉旁邊（畫在頭之後才看得到）
+    if (pose === 'sit' && t.wave) {
+      const sx = B.front - 1, sy = legTop + 1;
+      const tx = Math.round(face.hx + face.hrx + (t.wave === 2 ? 1 : 0)), ty = Math.round(face.hy + face.hry * 0.2) - (t.wave === 2 ? 2 : 0);
+      for (let k = 0; k <= 10; k++) { const tt = k / 10; for (let i = 0; i < B.legW; i++) set(Math.round(sx + (tx - sx) * tt) + i, Math.round(sy + (ty - sy) * tt), 'leg', false, true); }
+      for (let i = 0; i <= B.legW; i++) { set(tx + i - 1, ty - 1, 'leg', false, true); set(tx + i - 1, ty, 'leg', false, true); }
+    }
     // 近側腳
-    legs(B.back, false, ph === 2);
-    legs(B.front, false, ph === 1);
+    if (pose === 'stand' || pose === 'run') {
+      const run = pose === 'run';
+      const n1 = run ? (ph === 1 ? [-4, 0] : [2, 1]) : [0, ph === 2 ? 1 : 0];
+      const n2 = run ? (ph === 1 ? [4, 0] : [-2, 1]) : [0, ph === 1 ? 1 : 0];
+      legs(B.back, false, n1[0], n1[1]);
+      legs(B.front, false, n2[0], n2[1]);
+    }
 
     // 尾巴
-    const tailRows = TAILS[t.tail];
-    const tax = Math.round(bx - brx + 1), tay = Math.round(by - bry + 1);
-    stamp(tailRows, tax - tailRows[0].length + 1 + (t.wag ? 1 : 0), tay - tailRows.length + 1 - (t.wag ? 1 : 0), 'tail', false); // 搖尾巴：往上往前 1 格
+    if (!tailDone) {
+      const tailRows = TAILS[t.tail];
+      const tbx = pose === 'sit' ? bx - brx * 0.4 - bry * 0.9 : bx - brx + 1, tby = pose === 'sit' ? FOOT - bry * 2 : pose === 'lie' ? FOOT - bry * 1.6 : by - bry + 1;
+      const tax = Math.round(tbx), tay = Math.round(tby);
+      const back = pose === 'run' ? 1 : 0;   // 衝的時候尾巴往後
+      stamp(tailRows, tax - tailRows[0].length + 1 + (t.wag ? 1 : 0) - back, tay - tailRows.length + 1 - (t.wag ? 1 : 0) + back, 'tail', false);
+    }
 
-    // 近側耳朵
-    if (t.ear === 'erect' || t.ear === 'semi') stamp(earRows, earX, earY, 'ear', false, true);
-    else stamp(earRows, earX - 1, Math.round(hy - hry), 'ear', false, true);
+    // 耳朵（近側）
+    if (!front) {
+      if (t.ear === 'erect' || t.ear === 'semi') stamp(earRows, earX, earY, 'ear', false, true);
+      else stamp(earRows, earX - 1, Math.round(hy - hry), 'ear', false, true);
+    } else {
+      const w = earRows[0].length, top = Math.round(hy - face.hry);
+      if (t.ear === 'erect' || t.ear === 'semi') {
+        const off = Math.round(face.hrx * 0.25);
+        stamp(earRows, face.c + off, top - earRows.length + 2, 'ear', false, true);
+        stamp(earRows, face.c - off - w, top - earRows.length + 2, 'ear', false, true, true);
+      } else {
+        const off = Math.round(face.hrx) - 1;
+        stamp(earRows, face.c + off, top + 1, 'ear', false, true);
+        stamp(earRows, face.c - off - w, top + 1, 'ear', false, true, true);
+      }
+    }
 
     // 蓬毛：頭頂毛球＋輪廓加捲毛
     if (t.fluffy) {
-      ellipse(hx - 0.5, hy - hry + 0.3, 2.6 * B.k, 1.8 * B.k, 'head', false, false);
+      ellipse(face.front ? face.c : hx - 0.5, hy - (face.front ? face.hry : hry) + 0.3, 2.6 * B.k, 1.8 * B.k, 'head', false, false);
       const add = [];
       for (let y = 1; y < FOOT - 1; y++) for (let x = 1; x < W - 1; x++) {
         if (grid[y][x]) continue;
@@ -219,9 +305,6 @@
       add.forEach(([x, y, p]) => set(x, y, p));
     }
 
-    // 臉
-    const ex = Math.min(Math.round(hx + hrx * 0.2), tipX - 3), ey = Math.round(hy - hry * 0.35);
-    const face = { ex, ey, tipX, sTop, sH, hx, hy, hrx, hry, bx, by, brx, bry };
     return { grid, face, B };
   }
 
@@ -303,16 +386,32 @@
       if (!empty(x + 1, y) || !empty(x - 1, y) || !empty(x, y + 1) || !empty(x, y - 1)) outline.push([x, y]);
     }
     outline.forEach(([x, y]) => { out[y][x] = O; });
-    // 眼睛 2×2，右上白色反光
-    const { ex, ey } = f;
-    out[ey][ex] = EYE; out[ey][ex + 1] = GLINT; out[ey + 1][ex] = EYE; out[ey + 1][ex + 1] = EYE;
-    // 鼻子
-    out[f.sTop][f.tipX] = NOSE; out[f.sTop][f.tipX + 1] = O;
-    if (f.sH > 2 || B.puppy) out[f.sTop + 1][f.tipX] = NOSE;
-    // 嘴巴線
-    const mouthY = f.sTop + f.sH - 1;
-    if (f.sH >= 2) out[mouthY][f.tipX - 1] = O;
-    if (B.puppy) out[mouthY + 1][f.tipX - 1] = TONGUE;
+    const closed = t.eyes === 'closed', happy = t.eyes === 'happy';
+    const eye = (x, y) => {
+      if (closed) { out[y + 1][x] = EYE; out[y + 1][x + 1] = EYE; return; }
+      if (happy) { out[y + 1][x] = EYE; out[y][x + (x < f.c ? 1 : 0)] = EYE; out[y + 1][x + 1] = EYE; return; }
+      out[y][x] = EYE; out[y][x + 1] = GLINT; out[y + 1][x] = EYE; out[y + 1][x + 1] = EYE;
+    };
+    if (!f.front) {
+      // 眼睛 2×2，右上白色反光
+      eye(f.ex, f.ey);
+      // 鼻子
+      out[f.sTop][f.tipX] = NOSE; out[f.sTop][f.tipX + 1] = O;
+      if (f.sH > 2 || B.puppy) out[f.sTop + 1][f.tipX] = NOSE;
+      // 嘴巴線
+      const mouthY = f.sTop + f.sH - 1;
+      if (f.sH >= 2) out[mouthY][f.tipX - 1] = O;
+      if (B.puppy || t.mouth === 'open') out[mouthY + 1][f.tipX - 1] = TONGUE;
+    } else {
+      // 正臉：兩隻眼睛、鼻子、微笑的嘴
+      eye(f.c - f.d - 2, f.ey); eye(f.c + f.d, f.ey);
+      const ny = f.ny;
+      out[ny][f.c - 1] = NOSE; out[ny][f.c] = NOSE;
+      const put = (x, y, col) => { if (y >= 0 && y < H && x >= 0 && x < W) out[y][x] = col; };
+      put(f.c - 2, ny + 1, O); put(f.c + 1, ny + 1, O);
+      put(f.c - 1, ny + 1, O); put(f.c, ny + 1, O);
+      if (t.mouth === 'open') { put(f.c - 1, ny + 2, TONGUE); put(f.c, ny + 2, TONGUE); }
+    }
     return out;
   }
 
@@ -341,15 +440,28 @@
     return t;
   }
 
-  // 狗園動畫用：站、走 1、走 2、搖尾巴 四格，1 倍大小，含可點擊範圍
-  function frames(animalOrTraits) {
-    const t = animalOrTraits.pattern ? animalOrTraits : traitsFor(animalOrTraits);
-    const make = (extra) => { const c = document.createElement('canvas'); draw(c, { ...t, ...extra }, 1); return c; };
-    const stand = make({});
-    const px = paint(t);
+  // 狗園動畫用：各種姿勢，1 倍大小；每格帶自己的可點擊範圍 (c.bb)
+  function bboxOf(px) {
     let x0 = W, y0 = H, x1 = 0, y1 = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[y][x]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    return { stand, step1: make({ phase: 1 }), step2: make({ phase: 2 }), wag: make({ wag: true }), bbox: { x0, y0, x1, y1 }, traits: t };
+    return { x0, y0, x1, y1 };
+  }
+  function frames(animalOrTraits) {
+    const t = animalOrTraits.pattern ? animalOrTraits : traitsFor(animalOrTraits);
+    const make = (extra) => {
+      const tt = { ...t, ...extra };
+      const c = document.createElement('canvas'); draw(c, tt, 1); c.bb = bboxOf(paint(tt)); return c;
+    };
+    const stand = make({});
+    return {
+      stand, step1: make({ phase: 1 }), step2: make({ phase: 2 }), wag: make({ wag: true }),
+      run1: make({ pose: 'run', phase: 1, mouth: 'open' }), run2: make({ pose: 'run', phase: 2, mouth: 'open' }),
+      sit: make({ pose: 'sit' }), sitWag: make({ pose: 'sit', wag: true }), sitBlink: make({ pose: 'sit', eyes: 'closed' }),
+      lie: make({ pose: 'lie' }), lieWag: make({ pose: 'lie', wag: true }), sleep: make({ pose: 'lie', eyes: 'closed' }),
+      smile: make({ pose: 'sit', face: 'front', mouth: 'open' }), smileHappy: make({ pose: 'sit', face: 'front', mouth: 'open', eyes: 'happy', wag: true }),
+      wave1: make({ pose: 'sit', face: 'front', mouth: 'open', wave: 1 }), wave2: make({ pose: 'sit', face: 'front', mouth: 'open', wave: 2, wag: true }),
+      bbox: stand.bb, traits: t,
+    };
   }
 
   global.DogSprite = { frames, FOOT, draw, traitsFor, parseColour, SHAPES, SIZES, EARS, TAILS, COAT, W, H };

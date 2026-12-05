@@ -4,7 +4,7 @@
   const API = 'https://data.moa.gov.tw/Service/OpenData/TransService.aspx?UnitId=QcbUEzN6E6DL&IsTransData=1&animal_kind=%E7%8B%97';
   const KEEP = ['animal_id', 'animal_subid', 'animal_sex', 'animal_bodytype', 'animal_age', 'animal_colour', 'animal_Variety',
     'animal_sterilization', 'animal_bacterin', 'animal_foundplace', 'animal_remark', 'animal_opendate', 'animal_update',
-    'shelter_name', 'shelter_address', 'shelter_tel', 'album_file'];
+    'shelter_name', 'shelter_address', 'shelter_tel', 'album_file', 'animal_createtime'];
   const PAGE = 60;
   const STALE_DAYS = 90, SHELTER_STALE_DAYS = 30, NEW_DAYS = 7;
 
@@ -94,9 +94,11 @@
     return all.filter((a) => (!state.size || a.animal_bodytype === state.size) && (!state.age || a.animal_age === state.age) && (!state.sex || a.animal_sex === state.sex));
   }
   function compute() {
-    const isMap = state.tab === 'map';
-    $('#mapView').hidden = !isMap; $('#listView').hidden = isMap; $('#fArea').hidden = isMap; $('#empty').hidden = true;
+    const isMap = state.tab === 'map', isLost = state.tab === 'lost';
+    $('#mapView').hidden = !isMap; $('#listView').hidden = isMap || isLost; $('#lostView').hidden = !isLost;
+    $('#fArea').hidden = isMap; $('.filters').hidden = isLost; $('#empty').hidden = true;
     if (isMap) { if (all.length) WFHMap.render(); return; }
+    if (isLost) { if (window.WFHLost) WFHLost.show(); return; }
     let list;
     if (state.tab === 'fav') {
       const byId = new Map(all.map((a) => [a.animal_id, a]));
@@ -115,11 +117,11 @@
     view = list; shown = 0;
     $('#grid').innerHTML = '';
     const n = list.length;
-    const label = { all: '隻在等家', new: `隻是 ${NEW_DAYS} 天內新來的`, long: '隻（只列資料近期有更新的，等最久的排前面）', fav: '隻收藏' }[state.tab];
+    const label = { all: '隻狗狗在等一個家', new: `隻是這 ${NEW_DAYS} 天剛來的，牠們可能還有點害怕`, long: '隻等得最久，最需要被看見（只列資料近期有更新的）', fav: '隻你放在心上的狗狗' }[state.tab];
     $('#count').textContent = `${n.toLocaleString()} ${label}`;
     const empty = $('#empty');
     empty.hidden = n > 0;
-    if (!n) empty.innerHTML = state.tab === 'fav' ? '還沒有收藏。<br>點狗狗卡片右上角的愛心，或在詳細頁按「收藏」。' : '這個條件下沒有狗狗。<br>試試放寬地區或體型。';
+    if (!n) empty.innerHTML = state.tab === 'fav' ? '還沒有收藏。<br>看到放不下的那一隻，點卡片右上角的愛心，牠有消息時會提醒你。' : '這個條件下沒有狗狗。<br>試試放寬地區或體型，也許牠就在隔壁縣市等你。';
     more();
   }
 
@@ -156,7 +158,7 @@
 
   function toggleFav(a) {
     if (favs.has(a.animal_id)) { favs.delete(a.animal_id); delete favData[a.animal_id]; }
-    else { favs.add(a.animal_id); favData[a.animal_id] = a; }
+    else { favs.add(a.animal_id); favData[a.animal_id] = a; toast('收藏好了。有空去收容所看看牠吧 ♥'); }
     store.set('wfh-favs', [...favs]); store.set('wfh-favData', favData);
   }
 
@@ -180,6 +182,7 @@
       <div class="hero"><canvas id="bigDog" class="px"></canvas><div class="note">像素形象依資料自動產生</div></div>
       <div class="ruler" id="ruler"></div>
       <div class="d-title">${esc(titleOf(a))}</div>
+      <p class="d-warm">${esc(warmLine(a))}</p>
       <div class="d-sub">${esc([area(a), SIZE[a.animal_bodytype], AGE[a.animal_age], SEX[a.animal_sex]].filter(Boolean).join('・'))}</div>
       ${warns.map((t) => `<div class="warn">${esc(t)}</div>`).join('')}
       <div class="photo">${a.album_file ? `<img src="${esc(a.album_file)}" alt="收容所提供的照片" loading="lazy">` : '<div class="none">收容所沒有提供照片</div>'}</div>
@@ -189,6 +192,21 @@
         ${tel ? `<a class="call" href="tel:${esc(tel)}">打電話確認</a>` : '<button disabled>沒有電話</button>'}
         <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.shelter_address || a.shelter_name)}" target="_blank" rel="noopener">地圖導航</a>
         <button class="fav${favs.has(a.animal_id) ? ' on' : ''}" id="favBtn">${favs.has(a.animal_id) ? '♥ 已收藏' : '♡ 收藏'}</button>
+      </div>
+      <details class="think">
+        <summary>帶牠回家之前，想一想</summary>
+        <ul>
+          <li>狗狗可以陪你 10～15 年，搬家、換工作、家裡多了小孩時，牠都還在。</li>
+          <li>家人都同意，住的地方可以養狗。</li>
+          <li>飼料、預防針、看醫生，每個月都會有一筆花費。</li>
+          <li>每天留一點時間陪牠散步、說說話。</li>
+          <li>先去收容所跟牠相處，多去幾次也沒關係；認識過再決定，對你和牠都好。</li>
+        </ul>
+      </details>
+      <div class="help">
+        <b>沒辦法帶牠回家，也能幫牠</b>
+        <p>把牠分享給可能適合的朋友。多一個人看見，就多一次被帶回家的機會。</p>
+        <button id="shareBtn" class="share">分享牠的資料</button>
       </div>`;
     DogSprite.draw($('#bigDog'), a, 8);
     // 體型對照：同一隻狗畫成小、中、大，標出牠是哪一級
@@ -211,8 +229,33 @@
       $('#favBtn').classList.toggle('on', on); $('#favBtn').textContent = on ? '♥ 已收藏' : '♡ 收藏';
       if (state.tab === 'fav') compute();
     };
+    $('#shareBtn').onclick = () => shareDog(a);
     $('#sheet').hidden = false;
     document.body.style.overflow = 'hidden';
+  }
+  function warmLine(a) {
+    const w = waited(a);
+    if (a._gone) return '牠已經不在今天的清單上了，希望牠是被帶回家了。';
+    if (notYet(a)) return '牠剛到收容所，還在公告期。如果你是牠的家人，快打電話帶牠回家。';
+    if (w == null) return '牠在收容所等一個願意認識牠的人。';
+    if (w <= NEW_DAYS) return '牠剛來不久，對新環境可能還有點害怕。';
+    return `牠已經在收容所等了 ${w.toLocaleString()} 天，等一個願意認識牠的人。`;
+  }
+  async function shareDog(a) {
+    const w = waited(a);
+    const text = `${titleOf(a)}（${[SIZE[a.animal_bodytype], AGE[a.animal_age], SEX[a.animal_sex]].filter(Boolean).join('・')}）在「${a.shelter_name}」等一個家` +
+      `${w > 0 ? `，已經等了 ${w} 天` : ''}。收容編號 ${a.animal_subid}${a.shelter_tel ? `，電話 ${a.shelter_tel}` : ''}。` +
+      `${a.album_file ? `\n照片：${a.album_file}` : ''}\n（來自「等一個家」，資料來源：農業部動物認領養開放資料）`;
+    try {
+      if (navigator.share) { await navigator.share({ text }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(text); toast('已複製，可以貼給朋友了'); }
+    catch { toast('這台裝置不能分享，請截圖傳給朋友'); }
+  }
+  let toastTimer = 0;
+  function toast(msg) {
+    const el = $('#toast'); el.textContent = msg; el.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2400);
   }
   function closeDetail() { $('#sheet').hidden = true; document.body.style.overflow = WFHMap.isParkOpen() ? 'hidden' : ''; refreshHearts(); }
   function refreshHearts() {
@@ -221,6 +264,8 @@
 
   // 給地圖／狗園用
   window.WFH = {
+    all: () => all,
+    helpers: { dayNum, TODAY, esc, titleOf, area, breed, notYet, waitText, md, SIZE, AGE, SEX, store, toast },
     dogs: filtered,
     openDetail,
     isFav: (id) => favs.has(id),
@@ -244,6 +289,9 @@
   });
   $('#fArea').addEventListener('change', (e) => { state.area = e.target.value; store.set('wfh-filter', state); compute(); });
   $('#more').addEventListener('click', more);
+  if (store.get('wfh-letterClosed', false)) $('#letter').hidden = true;
+  $('#letterClose').addEventListener('click', () => { $('#letter').hidden = true; store.set('wfh-letterClosed', true); });
+  $('#goLost').addEventListener('click', () => document.querySelector('.tabs button[data-tab="lost"]').click());
   $('#sheet').addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDetail(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#sheet').hidden) closeDetail(); });
 
@@ -256,7 +304,7 @@
     all.forEach((a) => { const d = dayNum(a.animal_update); if (d != null && (shelterLatest[a.shelter_name] ?? -1) < d) shelterLatest[a.shelter_name] = d; });
     const newest = all.reduce((m, a) => (a.animal_update > m ? a.animal_update : m), '');
     const when = new Date(fetched);
-    $('#stat').textContent = `${all.length.toLocaleString()} 隻狗狗在等家・資料最新 ${newest || '—'}` + (from === 'old-cache' ? `（離線，顯示 ${when.getMonth() + 1}/${when.getDate()} 的資料）` : '');
+    $('#stat').textContent = `今天全台有 ${all.length.toLocaleString()} 隻狗狗在等家・資料 ${newest ? md(newest) : '—'} 更新` + (from === 'old-cache' ? `（離線，顯示 ${when.getMonth() + 1}/${when.getDate()} 的資料）` : '');
     // 地區選單
     const areas = [...new Set(all.map(area).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
     $('#fArea').insertAdjacentHTML('beforeend', areas.map((x) => `<option>${esc(x)}</option>`).join(''));
@@ -273,14 +321,16 @@
     if (diff && diff.day === todayStr() && (diff.newIds.length || diff.goneFavs.length)) {
       const parts = [];
       if (diff.newIds.length) parts.push(`上次（${diff.sinceDay.slice(5).replace('-', '/')}）之後新上架 ${diff.newIds.length} 隻`);
-      if (diff.goneFavs.length) parts.push(`收藏中有 ${diff.goneFavs.length} 隻已離開清單`);
+      if (diff.goneFavs.length) parts.push(`收藏中有 ${diff.goneFavs.length} 隻離開清單了，希望牠們都找到家`);
       const el = $('#since'); el.hidden = false; el.textContent = parts.join('，') + ' ›';
       el.onclick = () => document.querySelector(`.tabs button[data-tab="${diff.goneFavs.length ? 'fav' : 'new'}"]`).click();
     }
+    const ln = $('#letterN'); if (ln) ln.textContent = all.length.toLocaleString();
+    if (window.WFHLost) WFHLost.ready();
     compute();
   }).catch((e) => {
     $('#stat').textContent = '資料載入失敗';
     const el = $('#empty'); el.hidden = false;
-    el.innerHTML = `連不上農業部的資料（${esc(e.message)}）。<br>請確認網路後重新開啟。`;
+    el.innerHTML = `暫時連不上農業部的資料（${esc(e.message)}）。<br>狗狗們還在，請確認網路後再打開一次。`;
   });
 })();

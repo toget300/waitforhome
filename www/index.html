@@ -13,7 +13,8 @@
     <canvas id="logoDog" class="px" aria-hidden="true"></canvas>
     <div>
       <h1>等一個家</h1>
-      <div id="stat" class="stat">載入收容所資料中…</div>
+      <div class="tagline">每一隻，都在等一個家人</div>
+      <div id="stat" class="stat">正在去收容所看看大家…</div>
     </div>
   </div>
   <div id="since" class="since" hidden></div>
@@ -23,6 +24,7 @@
     <button data-tab="new">新來的</button>
     <button data-tab="long">待最久</button>
     <button data-tab="fav">收藏</button>
+    <button data-tab="lost">找走失</button>
   </nav>
   <div class="filters">
     <select id="fArea" aria-label="地區"><option value="">全台</option></select>
@@ -40,6 +42,13 @@
 
 <main>
   <section id="mapView">
+    <div id="letter" class="letter">
+      <button id="letterClose" class="letter-x" aria-label="收起">×</button>
+      <b>嗨，謝謝你來看看牠們。</b>
+      <p>今天全台收容所裡，有 <span id="letterN">好幾千</span> 隻狗狗在等家。牠們有的被丟下，有的走丟了，每一隻都值得一個好好的家。</p>
+      <p>不用急著今天決定。先認識牠們，打電話問問、去收容所看看牠，相處過再帶牠回家。</p>
+    </div>
+    <button id="goLost" class="lost-cta" type="button"><span>你的狗狗走失了嗎？</span><b>輸入特徵，幫你找收容所裡可能的牠 ›</b></button>
     <div id="mapCount" class="count">載入中…</div>
     <div class="mapwrap"><canvas id="twmap" class="px" aria-label="台灣收容所地圖"></canvas>
       <div id="pick" class="pick" hidden></div></div>
@@ -51,10 +60,13 @@
     <div id="grid" class="grid"></div>
     <button id="more" class="more" hidden>再多看 60 隻</button>
   </section>
+  <section id="lostView" hidden></section>
   <div id="empty" class="empty" hidden></div>
 </main>
+<div id="toast" class="toast" role="status" hidden></div>
 
 <footer class="foot">
+  <span class="foot-warm">每一次分享，都可能讓一隻狗狗多一次被看見的機會。</span><br>
   資料來源：農業部「動物認領養」開放資料，每日更新。<br>
   像素形象依毛色、體型、品種資料自動產生，實際長相請看照片。<br>
   清單可能有已離開收容所的動物，前往前請先打電話確認。<br>
@@ -70,7 +82,7 @@
   <div id="parkStale" class="park-warn" hidden>這個收容所的資料超過 30 天沒更新，有些狗狗可能已經不在了。</div>
   <div id="parkStage" class="park-stage">
     <canvas id="parkCanvas" class="px"></canvas>
-    <div id="parkHint" class="park-hint">點狗狗看牠的資料・走動只是動畫示意</div>
+    <div id="parkHint" class="park-hint">點狗狗看資料・拖曳抱起來・長按摸摸・點草地叫牠們過來</div>
     <div id="parkList" class="park-list" hidden>
       <div id="parkGrid" class="grid"></div>
       <button id="parkMore" class="more" hidden>再多看 60 隻</button>
@@ -95,5 +107,8 @@
 <script src="dogsprite.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>
+<script src="lost.js"></script>
+<script src="coffee.js"></script>
+<script src="ads.js"></script>
 </body>
 </html>
