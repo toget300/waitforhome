@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">等一個家</string>
+    <string name="title_activity_main">等一個家</string>
+    <string name="package_name">tw.waitforhome.app</string>
+    <string name="custom_url_scheme">tw.waitforhome.app</string>
+    <string name="admob_app_id">ca-app-pub-4525005739426311~9061763375</string>
+</resources>

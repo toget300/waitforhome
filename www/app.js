@@ -243,16 +243,20 @@
     if (w <= NEW_DAYS) return '牠剛來不久，對新環境可能還有點害怕。';
     return `牠已經在收容所等了 ${w.toLocaleString()} 天，等一個願意認識牠的人。`;
   }
-  // App Store 下載連結（App Store Connect 的 Apple ID 6843209944）
-  const APP_URL = 'https://apps.apple.com/tw/app/id6843209944';
+  // 下載連結：Android 版分享 Google Play，其他（iOS、網頁）分享 App Store（Apple ID 6843209944）
+  const ANDROID = !!(window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'android');
+  const APP_URL = ANDROID ? 'https://play.google.com/store/apps/details?id=tw.waitforhome.app' : 'https://apps.apple.com/tw/app/id6843209944';
   async function shareDog(a) {
     const w = waited(a);
     const text = `${titleOf(a)}（${[SIZE[a.animal_bodytype], AGE[a.animal_age], SEX[a.animal_sex]].filter(Boolean).join('・')}）在「${a.shelter_name}」等一個家` +
       `${w > 0 ? `，已經等了 ${w} 天` : ''}。收容編號 ${a.animal_subid}${a.shelter_tel ? `，電話 ${a.shelter_tel}` : ''}。` +
       `${a.album_file ? `\n照片：${a.album_file}` : ''}\n\n用「等一個家」看全台收容所等家的狗狗：${APP_URL}\n（資料來源：農業部動物認領養開放資料）`;
     try {
+      // Android 的 WebView 沒有網頁分享，改用系統的分享選單
+      const SP = ANDROID && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+      if (SP) { await SP.share({ text, dialogTitle: '分享這隻狗狗' }); return; }
       if (navigator.share) { await navigator.share({ text }); return; }
-    } catch (e) { if (e && e.name === 'AbortError') return; }
+    } catch (e) { if (e && (e.name === 'AbortError' || /cancel/i.test(e.message || ''))) return; }
     try { await navigator.clipboard.writeText(text); toast('已複製，可以貼給朋友了'); }
     catch { toast('這台裝置不能分享，請截圖傳給朋友'); }
   }

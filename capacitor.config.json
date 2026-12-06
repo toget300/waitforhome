@@ -11,6 +11,19 @@
     "StatusBar": {
       "overlaysWebView": true,
       "style": "LIGHT"
+    },
+    "SystemBars": {
+      "style": "LIGHT"
     }
+  },
+  "android": {
+    "backgroundColor": "#FDF6EE",
+    "includePlugins": [
+      "@capacitor-community/admob",
+      "@capacitor/geolocation",
+      "@capacitor/haptics",
+      "@capacitor/share",
+      "@capacitor/status-bar"
+    ]
   }
 }

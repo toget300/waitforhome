@@ -1,3 +1,7 @@
 node_modules/
 docs-site/
 .DS_Store
+
+# Android 打包產物
+store/play/*.aab
+store/play/*.apk

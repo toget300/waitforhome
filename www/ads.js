@@ -1,21 +1,30 @@
-/* 廣告（Google AdMob，只有 iOS App 有；網頁版沒有外掛就什麼都不做）
-   畫面最下方一條自適應橫幅。打開狗園、狗狗詳細資料、謝謝視窗時先收起來，不擋操作，也不跟狗狗搶注意力。
+/* 廣告（Google AdMob，iOS 與 Android App 才有；網頁版沒有外掛就什麼都不做）
+   畫面最下方一條自適應橫幅。打開收容所、狗狗詳細資料、謝謝視窗時先收起來，不擋操作，也不跟狗狗搶注意力。
    不問 App 追蹤權限（ATT）、一律要非個人化廣告（npa）；歐盟、英國、瑞士用 UMP 先問同意。
-   App ID 在 ios/App/App/Info.plist 的 GADApplicationIdentifier。
+   App ID：iOS 在 ios/App/App/Info.plist 的 GADApplicationIdentifier；Android 在 android/app/src/main/res/values/strings.xml 的 admob_app_id。
    自己測試時不要點正式廣告（會被停權）：TESTING = true 一律用 Google 的測試廣告。 */
 (function () {
   const TESTING = false;
-  const BANNER = TESTING ? 'ca-app-pub-3940256099942544/2934735716' : 'ca-app-pub-4525005739426311/5171685482';
-  // 獎勵廣告（狗園的玩具）：看完一段廣告，丟一個玩具進狗園玩一次
-  const REWARD = TESTING ? 'ca-app-pub-3940256099942544/1712485313' : 'ca-app-pub-4525005739426311/6164495110';
-
   const C = window.Capacitor;
-  const ios = C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform() === 'ios' && C.Plugins && C.Plugins.AdMob;
+  const PLATFORM = C && C.getPlatform ? C.getPlatform() : 'web';
+  // 獎勵廣告（收容所的玩具）：看完一段廣告，丟一個玩具進收容所玩一次
+  const IDS = {
+    ios: { banner: 'ca-app-pub-4525005739426311/5171685482', reward: 'ca-app-pub-4525005739426311/6164495110' },
+    android: { banner: 'ca-app-pub-4525005739426311/1866458773', reward: 'ca-app-pub-4525005739426311/1942480393' }
+  };
+  const TEST = {
+    ios: { banner: 'ca-app-pub-3940256099942544/2934735716', reward: 'ca-app-pub-3940256099942544/1712485313' },
+    android: { banner: 'ca-app-pub-3940256099942544/6300978111', reward: 'ca-app-pub-3940256099942544/5224354917' }
+  };
+  const ID = (TESTING ? TEST : IDS)[PLATFORM] || IDS.ios;
+  const BANNER = ID.banner, REWARD = ID.reward;
+
+  const native = C && C.isNativePlatform && C.isNativePlatform() && (PLATFORM === 'ios' || PLATFORM === 'android') && C.Plugins && C.Plugins.AdMob;
   const root = document.documentElement;
   root.style.setProperty('--ad-h', '0px');
   // 沒有廣告外掛（網頁版）：玩具直接給
   window.WFHAds = { native: false, reward: async () => 'free' };
-  if (!ios) return;
+  if (!native) return;
   const A = C.Plugins.AdMob;
 
   let started = null, created = false, shown = false, wanted = false, h = 0;
