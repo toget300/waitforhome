@@ -9,9 +9,24 @@
   const STALE_DAYS = 90, SHELTER_STALE_DAYS = 30, NEW_DAYS = 7;
 
   const $ = (s) => document.querySelector(s);
+  // 讀不出來的存檔（壞掉的 JSON）：使用者自己的資料先另存一份到「原名-bad」再重來，不直接蓋掉
+  const USER_KEYS = ['wfh-favs', 'wfh-favData', 'wfh-lost'];
+  const broken = [];
   const store = {
-    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
+    get(k, d) {
+      let v = null;
+      try { v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }
+      catch { if (v && USER_KEYS.includes(k)) { try { localStorage.setItem(k + '-bad', v); localStorage.removeItem(k); } catch {} broken.push(k); } return d; }
+    },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } },
+  };
+  // 快取放不進 localStorage 時（手機上限約 5MB）改放 IndexedDB，才不會每次打開都重新下載
+  const idb = {
+    open() { return new Promise((ok, no) => { const r = indexedDB.open('wfh', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); },
+    async run(mode, fn) { try { const db = await this.open(); return await new Promise((ok) => { const q = fn(db.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => ok(q.result ?? null); q.onerror = () => ok(null); }); } catch { return null; } },
+    get(k) { return this.run('readonly', (os) => os.get(k)); },
+    set(k, v) { return this.run('readwrite', (os) => os.put(v, k)); },
+    del(k) { return this.run('readwrite', (os) => os.delete(k)); },
   };
   const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   const dayNum = (s) => { if (!s || !/^\d{4}-\d{2}-\d{2}/.test(s)) return null; const t = Date.parse(s.slice(0, 10)); return isNaN(t) || +s.slice(0, 4) < 2000 ? null : Math.floor(t / 864e5); };
@@ -25,6 +40,8 @@
   const YN = { T: '是', F: '否', N: '未知' };
 
   let all = [], shelterLatest = {}, view = [], shown = 0;
+  let status = 'loading';   // loading：資料還沒到｜ready：有資料可看｜failed：沒有資料也連不上
+  let failKind = '';
   const state = { tab: 'map', area: '', size: '', age: '', sex: '' };
   let favs = new Set(store.get('wfh-favs', []));
   let favData = store.get('wfh-favData', {});
@@ -49,29 +66,36 @@
   // 快取用精簡格式（不重複欄位名稱），iPhone 的 localStorage 才放得下
   const pack = (list) => list.map((a) => KEEP.map((k) => a[k] ?? ''));
   const unpack = (rows) => rows.map((r) => { const o = {}; KEEP.forEach((k, i) => { o[k] = r[i]; }); return o; });
-  function readCache() {
-    const c = store.get('wfh-cache2', null);
-    if (!c || !Array.isArray(c.rows) || String(c.keys) !== String(KEEP)) return null;
-    return { day: c.day, fetched: c.fetched, list: unpack(c.rows) };
+  const CACHE_KEY = 'wfh-cache2';
+  const okCache = (c) => (c && Array.isArray(c.rows) && String(c.keys) === String(KEEP) ? { day: c.day, fetched: c.fetched, list: unpack(c.rows) } : null);
+  async function readCache() {
+    return okCache(store.get(CACHE_KEY, null)) || okCache(await idb.get(CACHE_KEY));
   }
-  async function load() {
-    try { localStorage.removeItem('wfh-cache'); } catch {} // 舊格式
-    const cache = readCache();
-    if (cache && cache.day === todayStr()) return { list: cache.list, from: 'cache', fetched: cache.fetched };
+  async function saveCache(list) {
+    const c = { day: todayStr(), fetched: new Date().toISOString(), keys: KEEP, rows: pack(list) };
+    if (store.set(CACHE_KEY, c)) { idb.del(CACHE_KEY); return; }
+    try { localStorage.removeItem(CACHE_KEY); } catch {}
+    await idb.set(CACHE_KEY, c);
+  }
+  // 抓今天的清單。15 秒內沒有回應就放棄；開始回應後整包（約 6MB）最多再等 45 秒，慢的網路也下載得完。
+  // 失敗時丟出 kind：offline（沒網路）、timeout（太久）、server（資料站有問題）、net（連不上）
+  async function fetchList() {
+    const ctl = new AbortController();
+    let timer = setTimeout(() => ctl.abort(), 15000);
     try {
-      const res = await fetch(API, { cache: 'no-store' });
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      const raw = await res.json();
-      const list = raw.filter((a) => a.animal_status === 'OPEN').map((a) => {
+      const res = await fetch(API, { cache: 'no-store', signal: ctl.signal });
+      if (!res.ok) throw Object.assign(new Error('HTTP ' + res.status), { kind: 'server' });
+      clearTimeout(timer); timer = setTimeout(() => ctl.abort(), 45000);
+      let raw;
+      try { raw = await res.json(); } catch (e) { throw Object.assign(e, { kind: e.name === 'AbortError' ? 'timeout' : 'server' }); }
+      if (!Array.isArray(raw)) throw Object.assign(new Error('bad data'), { kind: 'server' });
+      return raw.filter((a) => a.animal_status === 'OPEN').map((a) => {
         const o = {}; KEEP.forEach((k) => { o[k] = typeof a[k] === 'string' ? a[k].trim() : a[k]; }); return o;
       });
-      updateDiff(list);
-      store.set('wfh-cache2', { day: todayStr(), fetched: new Date().toISOString(), keys: KEEP, rows: pack(list) });
-      return { list, from: 'net', fetched: new Date().toISOString() };
     } catch (e) {
-      if (cache) return { list: cache.list, from: 'old-cache', fetched: cache.fetched, error: e };
+      if (!e.kind) e.kind = e.name === 'AbortError' ? 'timeout' : navigator.onLine === false ? 'offline' : 'net';
       throw e;
-    }
+    } finally { clearTimeout(timer); }
   }
 
   // 跟上次（不同天）比：新來的、收藏中離開清單的
@@ -99,8 +123,19 @@
     const isMap = state.tab === 'map', isLost = state.tab === 'lost';
     $('#mapView').hidden = !isMap; $('#listView').hidden = isMap || isLost; $('#lostView').hidden = !isLost;
     $('#fArea').hidden = isMap; $('.filters').hidden = isLost; $('#empty').hidden = true;
-    if (isMap) { if (all.length) { WFHMap.render(); WFHMap.renderNear(); } return; }
+    $('#loadErr').hidden = status !== 'failed';
+    if (status === 'failed') $('#loadErrMsg').innerHTML = FAIL_TEXT[failKind] || FAIL_TEXT.net;
+    fadeHint();
+    if (isMap) { WFHMap.render(); WFHMap.renderNear(); return; }
     if (isLost) { if (window.WFHLost) WFHLost.show(); return; }
+    if (status !== 'ready') {   // 資料還沒到：不要說「沒有狗狗」
+      view = []; shown = 0; $('#grid').innerHTML = ''; $('#more').hidden = true;
+      const cnt = $('#count');
+      cnt.classList.toggle('loading', status === 'loading');
+      cnt.textContent = status === 'loading' ? '還在載入收容所資料' : '';
+      return;
+    }
+    $('#count').classList.remove('loading');
     let list;
     if (state.tab === 'fav') {
       const byId = new Map(all.map((a) => [a.animal_id, a]));
@@ -159,6 +194,7 @@
   function toggleFav(a) {
     if (favs.has(a.animal_id)) { favs.delete(a.animal_id); delete favData[a.animal_id]; }
     else { favs.add(a.animal_id); favData[a.animal_id] = a; toast('收藏好了。有空去收容所看看牠吧 ♥'); }
+    sfx(favs.has(a.animal_id) ? 'fav' : 'unfav');
     store.set('wfh-favs', [...favs]); store.set('wfh-favData', favData);
   }
 
@@ -234,6 +270,7 @@
     if (tp) tp.onclick = () => { closeDetail(); WFHMap.openByName(a.shelter_name); };
     $('#sheet').hidden = false;
     document.body.style.overflow = 'hidden';
+    sfx('pop');
   }
   function warmLine(a) {
     const w = waited(a);
@@ -260,6 +297,7 @@
     try { await navigator.clipboard.writeText(text); toast('已複製，可以貼給朋友了'); }
     catch { toast('這台裝置不能分享，請截圖傳給朋友'); }
   }
+  const sfx = (name) => { if (window.WFHSfx) WFHSfx.play(name); };
   let toastTimer = 0;
   function toast(msg) {
     const el = $('#toast'); el.textContent = msg; el.hidden = false;
@@ -273,7 +311,8 @@
   // 給地圖／狗園用
   window.WFH = {
     all: () => all,
-    helpers: { dayNum, TODAY, esc, titleOf, area, breed, notYet, waitText, md, SIZE, AGE, SEX, store, toast },
+    helpers: { dayNum, TODAY, esc, titleOf, area, breed, notYet, waitText, md, SIZE, AGE, SEX, store, toast, sfx },
+    status: () => status,
     dogs: filtered,
     openDetail,
     isFav: (id) => favs.has(id),
@@ -285,8 +324,8 @@
 
   // ---- 介面事件 ----
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    state.tab = b.dataset.tab; compute(); window.scrollTo(0, 0);
+    document.querySelectorAll('.tabs button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+    state.tab = b.dataset.tab; sfx('tab'); compute(); window.scrollTo(0, 0);
   }));
   [['#fSize', 'size'], ['#fAge', 'age'], ['#fSex', 'sex']].forEach(([sel, key]) => {
     document.querySelectorAll(`${sel} button`).forEach((b) => b.addEventListener('click', () => {
@@ -314,31 +353,53 @@
   const LOGO = { body: 'medium', ear: 'erect', tail: 'curl', fluffy: false, shortSnout: false, pattern: 'solid', main: '黃', second: null, seed: 3 };
   DogSprite.draw($('#logoDog'), LOGO, 2);
   DogSprite.draw($('#spDog'), LOGO, 4);
-  // 開場畫面：至少停 0.6 秒，資料好了（或失敗）就淡出；最多等 8 秒
-  const t0 = Date.now();
-  const hideSplash = () => { const sp = $('#splash'); if (!sp || sp.classList.contains('out')) return;
-    setTimeout(() => { sp.classList.add('out'); setTimeout(() => sp.remove(), 500); }, Math.max(0, 600 - (Date.now() - t0))); };
-  setTimeout(hideSplash, 8000);
+  // 篩選列可以左右滑：還有東西沒露出來的那一邊加淡出，看得出來可以滑
+  const filters = $('#filters');
+  function fadeHint() {
+    const max = filters.scrollWidth - filters.clientWidth;
+    filters.classList.toggle('more-r', max > 4 && filters.scrollLeft < max - 4);
+    filters.classList.toggle('more-l', max > 4 && filters.scrollLeft > 4);
+  }
+  filters.addEventListener('scroll', fadeHint, { passive: true });
+  window.addEventListener('resize', fadeHint);
 
-  load().then(({ list, from, fetched, error }) => {
-    all = list;
+  // 開場畫面：固定停一下就收（第一次約 1.3 秒，之後 0.8 秒），不等資料；點一下可以跳過。
+  // 開了「減少動態效果」：不播動畫，很快淡出，不會卡住。
+  const REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const hideSplash = () => { const sp = $('#splash'); if (!sp || sp.classList.contains('out')) return;
+    sp.classList.add('out'); setTimeout(() => sp.remove(), REDUCE ? 200 : 500); };
+  setTimeout(hideSplash, REDUCE ? 300 : store.get('wfh-seenSplash', false) ? 800 : 1300);
+  store.set('wfh-seenSplash', true);
+  $('#splash').addEventListener('pointerdown', hideSplash);
+  $('#splash').addEventListener('click', hideSplash);
+
+  const FAIL_TEXT = {
+    offline: '現在沒有網路，載不到收容所的資料。<br>狗狗們還在，連上網路後再試一次。',
+    timeout: '收容所的資料載入太久了，可能是網路比較慢。<br>狗狗們還在，等一下再試一次。',
+    server: '農業部的資料站暫時沒有回應，不是你的網路問題。<br>狗狗們還在，過幾分鐘再試一次。',
+    net: '暫時連不上農業部的資料。<br>狗狗們還在，請確認網路後再試一次。',
+  };
+  const STALE_TEXT = { offline: '離線', timeout: '網路太慢', server: '資料站暫時沒有回應', net: '暫時連不上資料站' };
+
+  // 把一份清單放上畫面（可以重複呼叫：先放舊快取，今天的資料到了再放一次）
+  function apply(list, note) {
+    all = list; status = 'ready'; failKind = '';
     shelterLatest = {};
     all.forEach((a) => { const d = updDay(a); if (d != null && (shelterLatest[a.shelter_name] ?? -1) < d) shelterLatest[a.shelter_name] = d; });
     const newest = all.reduce((m, a) => (a.animal_update > m ? a.animal_update : m), '');
-    const when = new Date(fetched);
-    $('#stat').textContent = `今天全台有 ${all.length.toLocaleString()} 隻狗狗在等家・資料 ${newest ? md(newest) : '—'} 更新` + (from === 'old-cache' ? `（離線，顯示 ${when.getMonth() + 1}/${when.getDate()} 的資料）` : '');
+    $('#stat').textContent = `今天全台有 ${all.length.toLocaleString()} 隻狗狗在等家・資料 ${newest ? md(newest) : '—'} 更新` + (note || '');
     // 地區選單
     const areas = [...new Set(all.map(area).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'zh-Hant'));
-    $('#fArea').insertAdjacentHTML('beforeend', areas.map((x) => `<option>${esc(x)}</option>`).join(''));
+    $('#fArea').innerHTML = '<option value="">全台</option>' + areas.map((x) => `<option>${esc(x)}</option>`).join('');
     // 還原上次的篩選
     const saved = store.get('wfh-filter', null);
     if (saved) {
       ['area', 'size', 'age', 'sex'].forEach((k) => { state[k] = saved[k] || ''; });
       if (!areas.includes(state.area)) state.area = '';
-      $('#fArea').value = state.area;
       [['#fSize', 'size'], ['#fAge', 'age'], ['#fSex', 'sex']].forEach(([sel, key]) =>
         document.querySelectorAll(`${sel} button`).forEach((x) => x.classList.toggle('on', x.dataset.v === state[key])));
     }
+    $('#fArea').value = state.area;
     // 上次來之後
     if (diff && diff.day === todayStr() && (diff.newIds.length || diff.goneFavs.length)) {
       const parts = [];
@@ -350,11 +411,35 @@
     const ln = $('#letterN'); if (ln) ln.textContent = all.length.toLocaleString();
     if (window.WFHLost) WFHLost.ready();
     compute();
-    hideSplash();
-  }).catch((e) => {
-    hideSplash();
-    $('#stat').textContent = '資料載入失敗';
-    const el = $('#empty'); el.hidden = false;
-    el.innerHTML = `暫時連不上農業部的資料（${esc(e.message)}）。<br>狗狗們還在，請確認網路後再試一次。<br><button class="more" type="button" onclick="location.reload()">重新載入</button>`;
-  });
+  }
+  const whenText = (iso) => { const w = new Date(iso); return isNaN(w) ? '之前' : `${w.getMonth() + 1}/${w.getDate()}`; };
+
+  // 有舊快取就先給看，再到背景抓今天的；沒有快取才需要等
+  let starting = false;
+  async function start() {
+    if (starting) return;      // 「再試一次」連點只跑一次
+    starting = true;
+    try { localStorage.removeItem('wfh-cache'); } catch {} // 舊格式
+    const rb = $('#retryBtn'); rb.disabled = true;
+    if (status !== 'ready') { status = 'loading'; $('#stat').textContent = '正在去收容所看看大家…'; compute(); }
+    try {
+      const cache = await readCache();
+      if (cache) apply(cache.list, cache.day === todayStr() ? '' : `（先顯示 ${whenText(cache.fetched)} 的資料，正在更新…）`);
+      if (cache && cache.day === todayStr()) return;
+      try {
+        const list = await fetchList();
+        updateDiff(list);
+        saveCache(list);
+        apply(list, '');
+        if (cache) toast('已經換成今天的資料');
+      } catch (e) {
+        if (cache) apply(cache.list, `（${STALE_TEXT[e.kind] || STALE_TEXT.net}，顯示 ${whenText(cache.fetched)} 的資料）`);
+        else { status = 'failed'; failKind = e.kind || 'net'; $('#stat').textContent = '資料還沒載到'; compute(); sfx('error'); }
+      }
+    } finally { starting = false; rb.disabled = false; }
+  }
+  $('#retryBtn').addEventListener('click', start);
+  if (broken.some((k) => k !== 'wfh-lost')) setTimeout(() => toast('收藏讀不出來，已另存備份，清單重新開始'), 1600);
+  compute();
+  start();
 })();

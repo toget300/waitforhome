@@ -127,18 +127,18 @@
       </div>
       <form id="lostForm" class="lost-form" autocomplete="off">
         <label>在哪裡走失的</label>
-        <select name="county"><option value="">選擇縣市</option>${COUNTIES.map((c) => `<option>${c}</option>`).join('')}</select>
-        <input name="place" type="text" placeholder="區、路名或地標，例如：板橋區 文化路" maxlength="60">
+        <select name="county" aria-label="走失的縣市"><option value="">選擇縣市</option>${COUNTIES.map((c) => `<option>${c}</option>`).join('')}</select>
+        <input name="place" type="text" aria-label="走失的地點：區、路名或地標" placeholder="區、路名或地標，例如：板橋區 文化路" maxlength="60">
         <label>哪一天走失的</label>
-        <input name="date" type="date">
+        <input name="date" type="date" aria-label="哪一天走失的">
         <label>性別</label>${chips('sex', [['M', '公'], ['F', '母']])}
         <label>體型</label>${chips('size', [['SMALL', '小型・約 9 公斤以下'], ['MEDIUM', '中型'], ['BIG', '大型・約 23 公斤以上']])}
         <label>年紀</label>${chips('age', [['CHILD', '幼犬'], ['ADULT', '成犬']])}
         <label>毛色（可以選好幾個）</label>${chips('colours', COLOURS.map((c) => [c, c]), true)}
         <label>品種（不確定可以不填）</label>
-        <input name="breed" type="text" placeholder="例如：柴犬、米克斯、貴賓" maxlength="20">
+        <input name="breed" type="text" aria-label="品種" placeholder="例如：柴犬、米克斯、貴賓" maxlength="20">
         <label>其他特徵（選填）</label>
-        <input name="marks" type="text" placeholder="例如：紅色項圈、斷尾、晶片" maxlength="60">
+        <input name="marks" type="text" aria-label="其他特徵" placeholder="例如：紅色項圈、斷尾、晶片" maxlength="60">
         <button type="submit" class="lost-go">幫我找找看</button>
         <p class="lost-note">不知道的就留空。條件越少，找到的越多。</p>
       </form>
@@ -163,7 +163,7 @@
       e.preventDefault();
       form = readForm();
       H().store.set(KEY, form);
-      search(); showResults(true);
+      if (!waiting(true)) { search(); showResults(true); H().sfx(results.length ? 'found' : 'none'); }
     });
   }
   function fillForm() {
@@ -185,6 +185,17 @@
     return f;
   }
 
+  // 收容所資料還沒到（或沒載到）時，不能說「沒有很像的狗狗」：講清楚現在的狀況，資料到了會自動重找
+  function waiting(scroll) {
+    const st = window.WFH.status();
+    if (st === 'ready') return false;
+    const out = $('#lostOut');
+    out.innerHTML = st === 'loading'
+      ? '<div class="lost-none"><b class="loading">還在載入收容所資料</b><p>你填的內容已經記住了，資料一到就會自動幫你找。</p></div>'
+      : '<div class="lost-none"><b>現在載不到收容所的資料，還沒辦法比對。</b><p>你填的內容已經記住了。按上面的「再試一次」，資料載到後會自動幫你找。</p></div>';
+    if (scroll) out.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return true;
+  }
   const PAGE = 30;
   function showResults(scroll) {
     const out = $('#lostOut');
@@ -239,7 +250,7 @@
       if (!form) form = Object.assign(blank(), H().store.get(KEY, {}));
       if (!rendered) { render(); rendered = true; }
       // 之前查過的，自動用今天的資料重找一次
-      if (H().store.get(KEY, null) && window.WFH.all().length) { search(); showResults(false); }
+      if (H().store.get(KEY, null) && !waiting(false)) { search(); showResults(false); }
     },
   };
 })();

@@ -245,8 +245,15 @@
       g.fillStyle = '#fff'; g.fillText(String(gp.list.length), cx, cyy + 0.5 * dpr);
     });
     // 清單
+    const st = window.WFH.status(), mc = $('#mapCount');
+    mc.classList.toggle('loading', st === 'loading');
+    if (st !== 'ready') {   // 資料還沒到：只畫地圖，不要說「沒有狗狗」
+      mc.textContent = st === 'loading' ? '還在載入收容所資料' : '收容所資料還沒載到';
+      $('#shelterList').innerHTML = '';
+      return;
+    }
     const total = shelters.reduce((n, s) => n + s.dogs.length, 0);
-    $('#mapCount').textContent = `${shelters.length} 個收容所・${total.toLocaleString()} 隻`;
+    mc.textContent = `${shelters.length} 個收容所・${total.toLocaleString()} 隻`;
     let html = '', last = '';
     shelters.forEach((s, i) => {
       if (s.county !== last) { html += `<div class="sl-county">${esc(s.county)}</div>`; last = s.county; }
@@ -286,6 +293,7 @@
     $('#parkCall').hidden = !tel; $('#parkCall').href = tel ? `tel:${tel}` : '#';
     $('#parkStale').hidden = !s.stale;
     park = { s, page: 0, listShown: 0 };
+    sfx('enter');
     layoutPark();
     setMode(localStorage.getItem('wfh-parkMode') === 'list' ? 'list' : 'park');
   }
@@ -362,7 +370,7 @@
     const pr = park.press;
     // 按住不動 0.45 秒 → 摸摸
     if (pr && pr.d && pr.mode === 'press' && performance.now() - pr.t0 > 450) {
-      pr.mode = 'pet'; pr.d.state = 'pet'; pr.d.asleep = false; pr.d.ft = 0; pr.d.heartT = 0; buzz();
+      pr.mode = 'pet'; pr.d.state = 'pet'; pr.d.asleep = false; pr.d.ft = 0; pr.d.heartT = 0; buzz(); sfx('pet');
     }
     park.dogs.forEach((d) => {
       d.t -= dt; if (d.bang > 0) d.bang -= dt;
@@ -376,13 +384,13 @@
         d.rot = (d.rot || 0) * Math.exp(-9 * dt);
         if (d.vx) { d.x += d.vx * dt; d.vx *= Math.exp(-2 * dt); if (d.vx > 1) d.dir = 1; else if (d.vx < -1) d.dir = -1; clampIn(d); }
         if (d.lift <= 0) {
-          if (!d.bounced && d.vz < -60) { d.bounced = true; d.vz = -d.vz * 0.35; d.lift = 0.01; buzz(); }
+          if (!d.bounced && d.vz < -60) { d.bounced = true; d.vz = -d.vz * 0.35; d.lift = 0.01; buzz(); sfx('land'); }
           else { d.lift = 0; d.vz = 0; d.vx = 0; d.rot = 0; d.state = 'happy'; d.t = 1.2; d.frame = 0; puff(d.x, d.y); }
         }
       } else if (d.state === 'pet') {
         d.ft += dt; if (d.ft > 0.12) { d.ft = 0; d.frame = d.frame ? 0 : 1; }
         d.heartT -= dt;
-        if (d.heartT <= 0) { d.heartT = 0.32; park.fx.push({ k: 'heart', x: d.x + (Math.random() - 0.5) * 8, y: d.y - (d.f.bbox.y1 - d.f.bbox.y0) - 2, t: 0 }); }
+        if (d.heartT <= 0) { d.heartT = 0.32; sfx('pet'); park.fx.push({ k: 'heart', x: d.x + (Math.random() - 0.5) * 8, y: d.y - (d.f.bbox.y1 - d.f.bbox.y0) - 2, t: 0 }); }
       } else if (d.state === 'happy') {
         d.ft += dt; if (d.ft > 0.1) { d.ft = 0; d.frame = d.frame ? 0 : 1; }
         if (d.t <= 0) rest(d);
@@ -440,6 +448,7 @@
     }
   }
   function puff(x, y) { park.fx.push({ k: 'dust', x, y, t: 0 }); }
+  const sfx = (name) => { if (window.WFHSfx) window.WFHSfx.play(name); };
   function buzz() {
     try { const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics; if (H) H.impact({ style: 'LIGHT' }); } catch {}
   }
@@ -561,10 +570,11 @@
     const c = home();
     const T = park.toy = { kind, items: [], t: 0, max: kind === 'ball' ? 45 : 30, throws: 0, ready: 0 };
     if (kind === 'ball') { const it = dropItem('ball', c.x, c.y, 0); T.items.push(it); throwBall(it, null); }
-    else if (kind === 'bone') { const p = inGrass(park.W / 2 + (Math.random() - 0.5) * 30, (park.top + park.H) / 2); T.items.push(dropItem(kind, p.x, p.y)); }
+    else if (kind === 'bone') { const p = inGrass(park.W / 2 + (Math.random() - 0.5) * 30, (park.top + park.H) / 2); T.items.push(dropItem(kind, p.x, p.y)); sfx('throw'); }
     else {
       const n = Math.min(8, Math.max(4, park.dogs.length));
       for (let i = 0; i < n; i++) { const p = inGrass(16 + Math.random() * (park.W - 32), park.top + 18 + Math.random() * (park.H - park.top - 30)); const it = dropItem('biscuit', p.x, p.y, 60 + i * 14); T.items.push(it); }
+      sfx('throw');
     }
     $('#toyBtn').disabled = true; $('#toyBtn').textContent = '玩耍中…';
     if (kind === 'ball' && !localStorage.getItem('wfh-ballTip')) { try { localStorage.setItem('wfh-ballTip', '1'); } catch {} setTimeout(() => window.WFH.helpers.toast('球撿回來後，點草地就能把球丟過去'), 600); }
@@ -585,7 +595,7 @@
     const to = inGrass(at ? at.x : 16 + Math.random() * (park.W - 32), at ? at.y : park.top + 16 + Math.random() * (park.H - park.top - 50));
     const F = 0.85;
     it.x = from.x; it.y = from.y; it.z = 6; it.vx = (to.x - from.x) / F; it.vy = (to.y - from.y) / F; it.vz = 300 * F / 2;
-    T.ready = 0; T.throws++;
+    T.ready = 0; T.throws++; sfx('throw');
     near(to.x, to.y, 4).forEach((d) => toyJob(d, 'chase', 12));
   }
   function physItem(it, dt) {
@@ -603,7 +613,7 @@
     const p = inGrass(it.x, it.y); it.x = p.x; it.y = p.y;
   }
   const landed = (it) => !it.gone && !it.carrier && it.z < 3;
-  function grabbed(d, it) { it.carrier = d; d.carry = it.kind; it.vx = it.vy = it.vz = 0; it.z = 0; buzz(); }
+  function grabbed(d, it) { it.carrier = d; d.carry = it.kind; it.vx = it.vy = it.vz = 0; it.z = 0; buzz(); sfx('catch'); }
   function crumbs(x, y) { for (let i = 0; i < 4; i++) park.fx.push({ k: 'crumb', x: x + (Math.random() - 0.5) * 6, y: y - 2, vx: (Math.random() - 0.5) * 20, t: 0 }); }
 
   function toyStep(dt) {
@@ -646,7 +656,7 @@
           if (walkTo(d, dt, d.speed * 2)) { d.job = 'chew'; d.pose = 'lie'; d.chew = 12; }
         } else if (d.job === 'chew') {
           d.chew -= dt; d.ft += dt; if (d.ft > 0.25) { d.ft = 0; d.frame = d.frame ? 0 : 1; if (Math.random() < 0.35 && d.mouthAt) crumbs(d.mouthAt.x, d.mouthAt.y); }
-          if (d.chew <= 0) { it.gone = true; puff(d.x, d.y); d.carry = null; d.state = 'smile'; d.t = 2; d.frame = 0; toyDogs.forEach((o) => { if (o !== d && o.state === 'toy') { o.state = 'happy'; o.t = 1; } }); park.toy = null; toyBtnReset(); }
+          if (d.chew <= 0) { it.gone = true; puff(d.x, d.y); sfx('happy'); d.carry = null; d.state = 'smile'; d.t = 2; d.frame = 0; toyDogs.forEach((o) => { if (o !== d && o.state === 'toy') { o.state = 'happy'; o.t = 1; } }); park.toy = null; toyBtnReset(); }
         } else if (d.job === 'watch') {
           if (walkTo(d, dt, d.speed * 1.5)) { d.pose = 'sit'; d.ft += dt; if (d.ft > 0.3) { d.ft = 0; d.frame = d.frame ? 0 : 1; } if (it.carrier) d.dir = it.carrier.x > d.x ? 1 : -1; }
         }
@@ -664,7 +674,7 @@
           const it = d.tgt; d.tx = it.x; d.ty = it.y; walkTo(d, dt, d.speed * 2.8);
           if (landed(it) && Math.hypot(d.x - it.x, d.y - it.y) < 5) {
             it.gone = true; crumbs(it.x, it.y); park.fx.push({ k: 'heart', x: d.x, y: d.y - (d.f.bbox.y1 - d.f.bbox.y0) - 2, t: 0 });
-            d.job = 'eat'; d.eatT = 0.8; d.tgt = null; buzz();
+            d.job = 'eat'; d.eatT = 0.8; d.tgt = null; buzz(); sfx('crunch');
           }
           return;
         }
@@ -943,7 +953,7 @@
   function setMode(mode) {
     park.mode = mode;
     try { localStorage.setItem('wfh-parkMode', mode); } catch {}
-    document.querySelectorAll('#parkSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
+    document.querySelectorAll('#parkSeg button').forEach((b) => { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-selected', b.dataset.mode === mode ? 'true' : 'false'); });
     const isList = mode === 'list';
     $('#parkCanvas').hidden = isList; $('#parkList').hidden = !isList;
     // 第一次進狗園：說明卡；之後只在上方淡入一行「點狗狗看資料」，3 秒後消失
@@ -951,7 +961,12 @@
     clearTimeout(park.hintT); hint.hidden = true; hint.classList.remove('fade'); tips.hidden = true;
     if (!isList) {
       if (!localStorage.getItem('wfh-parkTips')) tips.hidden = false;
-      else { hint.hidden = false; park.hintT = setTimeout(() => { hint.classList.add('fade'); park.hintT = setTimeout(() => { hint.hidden = true; }, 700); }, 3000); }
+      else {
+        // 計時器回來時可能已經離開這間收容所（park 變成 null 或換了一間），所以記住是哪一次
+        const me = park;
+        hint.hidden = false;
+        me.hintT = setTimeout(() => { hint.classList.add('fade'); const t = setTimeout(() => { hint.hidden = true; }, 700); if (park === me) me.hintT = t; }, 3000);
+      }
     }
     $('#toyBtn').hidden = isList; $('#toyTray').hidden = true;
     if (isList) endToy(true);
@@ -980,6 +995,8 @@
   function closePark() {
     endToy(true); $('#toyTray').hidden = true;
     cancelAnimationFrame(raf);
+    if (park) clearTimeout(park.hintT);
+    sfx('back');
     $('#park').hidden = true;
     document.body.style.overflow = '';
     park = null;
@@ -988,7 +1005,7 @@
 
   // 點草地：附近的狗跑過來
   function callDogs(x, y) {
-    park.fx.push({ k: 'ring', x, y, t: 0 });
+    park.fx.push({ k: 'ring', x, y, t: 0 }); sfx('whistle');
     const near = park.dogs.filter((d) => d.state !== 'held' && d.state !== 'fall')
       .map((d) => ({ d, r: Math.hypot(d.x - x, (d.y - y) * 1.5) })).sort((a, b) => a.r - b.r);
     const n = Math.max(1, Math.min(5, near.filter((o) => o.r < 90).length || 2));
@@ -1057,7 +1074,7 @@
       const moved = Math.hypot(e.clientX - pr.sx, e.clientY - pr.sy);
       const p = toPark(e);
       if (pr.d && (pr.mode === 'press' || pr.mode === 'pet') && moved > 8) {
-        pr.mode = 'drag'; pr.d.state = 'held'; pr.d.bounced = false; pr.d.asleep = false; cv.style.cursor = 'grabbing'; buzz();
+        pr.mode = 'drag'; pr.d.state = 'held'; pr.d.bounced = false; pr.d.asleep = false; cv.style.cursor = 'grabbing'; buzz(); sfx('lift');
         pr.d.x = p.x; pr.d.y = p.y + HANG; clampIn(pr.d); grab(pr.d);
       }
       if (pr.mode === 'drag') {
@@ -1092,6 +1109,8 @@
   // 引導進狗園：從狗狗比較多、資料有在更新的收容所裡隨機挑一間
   function ensureShelters() { if (!shelters.length && window.WFH && window.WFH.all().length) collect(); }
   function openSome() {
+    const st = window.WFH.status();
+    if (st !== 'ready') { window.WFH.helpers.toast(st === 'loading' ? '收容所資料還在載入，等一下再試' : '收容所資料還沒載到，先按「再試一次」'); return; }
     ensureShelters();
     const ok = shelters.filter((s) => !s.stale).sort((a, b) => b.dogs.length - a.dogs.length).slice(0, 12);
     const pool = ok.length ? ok : shelters;
@@ -1110,6 +1129,7 @@
   let nearMsg = '';
   function renderNear() {
     const box = $('#nearCard'); if (!box) return;
+    if (window.WFH.status() !== 'ready') { box.innerHTML = ''; return; }   // 資料還沒到，先不顯示
     ensureShelters();
     let saved = null; try { saved = JSON.parse(localStorage.getItem('wfh-near') || 'null'); } catch {}
     const s = saved && shelters.find((x) => x.name === saved.name);
@@ -1130,9 +1150,20 @@
     if (G) return G.getCurrentPosition(opt).then((p) => p.coords);
     return new Promise((ok, no) => { if (!navigator.geolocation) return no(new Error('none')); navigator.geolocation.getCurrentPosition((p) => ok(p.coords), no, opt); });
   }
+  // 定位被拒時，各平台打開的地方不一樣（Android 不能寫「iPhone 設定」）
+  const PLATFORM = window.Capacitor && window.Capacitor.getPlatform ? window.Capacitor.getPlatform() : 'web';
+  const LOC_HELP = {
+    ios: '可以到 iPhone 的「設定」›「等一個家」›「位置」打開',
+    android: '可以到手機的「設定」›「應用程式」›「等一個家」›「權限」›「位置」打開',
+    web: '可以在瀏覽器的網站設定裡允許這個網頁使用位置',
+  }[PLATFORM] || '可以到手機的設定裡，允許「等一個家」使用位置';
+  let finding = false;
   async function findNear() {
+    if (finding) return;   // 連點只找一次
+    finding = true;
     const box = $('#nearCard');
     box.querySelector('em').textContent = '正在找你的位置…';
+    box.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     try {
       const c = await getPos(), me = [c.longitude, c.latitude];
       ensureShelters();
@@ -1144,9 +1175,12 @@
       try { localStorage.setItem('wfh-near', JSON.stringify({ name: pick.name, km: far ? null : Math.round(best.d * 10) / 10, far })); } catch {}
       nearMsg = '';
     } catch (e) {
-      nearMsg = '沒有拿到位置。可以到 iPhone 設定 › 等一個家 › 位置 打開，或直接點地圖上的小房子。';
+      const denied = e && (e.code === 1 || /denied|permission|not authorized/i.test(String(e.message || e)));
+      nearMsg = denied ? `沒有拿到位置。${LOC_HELP}，或直接點地圖上的小房子。`
+        : `現在定位不到你的位置。等一下再試一次；一直不行的話，${LOC_HELP}。也可以直接點地圖上的小房子。`;
       try { localStorage.removeItem('wfh-near'); } catch {}
     }
+    finding = false;
     renderNear();
   }
 

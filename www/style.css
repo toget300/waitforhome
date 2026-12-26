@@ -1,6 +1,6 @@
 :root {
-  --ink: #4a3a32; --sub: #9a8a7f; --bg: #fdf6ee; --tile: #fffaf4; --line: #4a3a32; --edge: #efe2d3;
-  --accent: #ec8456; --accent2: #f7cf6a; --warn: #fff4d6; --ok: #e4f3da; --green: #e6f4dc; --green-ink: #4b8a35;
+  --ink: #4a3a32; --sub: #75645a; --bg: #fdf6ee; --tile: #fffaf4; --line: #4a3a32; --edge: #efe2d3;
+  --accent: #ec8456; --accent-ink: #a84d25; --accent-btn: #c0562a; --accent2: #f7cf6a; --warn: #fff4d6; --ok: #e4f3da; --green: #e6f4dc; --green-ink: #3a7526;
   --r: 20px; --r-s: 14px;
   --sh: 0 6px 18px rgba(150, 100, 60, .10), 0 1px 3px rgba(150, 100, 60, .08);
   --sh-s: 0 2px 8px rgba(150, 100, 60, .10);
@@ -356,3 +356,55 @@ h1 { font-size: 23px; letter-spacing: 3px; }
 @media (prefers-reduced-motion: reduce) { .sp-dog canvas, .sp-dots i { animation: none; } }
 /* 按鈕（含「打電話」這種 <a>）文字上下置中 */
 .pbtn { display: inline-flex; align-items: center; justify-content: center; line-height: 1.2; }
+
+/* ===== 2026-12 檢測修正 ===== */
+/* 對比：白字的橘色按鈕改用深一點的橘（白字 4.5:1 以上）；淺底上的橘字、灰字也加深 */
+.pbtn.call, .toybtn, .near-go, .lost-go, .actions .call, .th-ok, .lc-lv.lv3 { background: var(--accent-btn); color: #fff; }
+.tagline, .sp-s, .sl-n, .lost-head b, .cf-btns span, .letter #letterN { color: var(--accent-ink); }
+.tabs button { color: #75645a; }
+.tabs button.on { color: var(--accent-ink); }
+.seg button, .seg button:first-child, .seg button:last-child { color: #75645a; }
+.seg button.on { color: var(--ink); }
+.actions .fav.on { color: #b23c4c; }
+.lost-cta b { color: #a84d25; }
+.park-cta b { color: var(--green-ink); }
+/* 可點範圍至少 44px */
+.tabs button { min-height: 44px; }
+.chips button, .chips button:first-child, .chips button:last-child, .filters select { min-height: 44px; }
+.seg button, .seg button:first-child, .seg button:last-child { min-height: 44px; }
+.more, .near-re, .share { min-height: 44px; }
+.close { width: 44px; height: 44px; top: 10px; right: 10px; }
+.toy-x { width: 44px; height: 44px; }
+.think summary { min-height: 44px; display: flex; align-items: center; }
+.foot-link { display: inline-block; color: inherit; padding: 13px 16px; min-width: 44px; min-height: 44px; }
+.lchips button { min-height: 44px; }
+/* 音效開關 */
+.brand > div { flex: 1; min-width: 0; }
+.sfx-btn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: #fff; color: var(--accent-ink); box-shadow: var(--sh-s); padding: 0; }
+.sfx-btn .x { display: none; }
+.sfx-btn.off { color: var(--sub); background: #f3e6d6; box-shadow: none; }
+.sfx-btn.off .w { display: none; }
+.sfx-btn.off .x { display: inline; }
+/* 篩選列可以左右滑：還有東西的那一邊淡出 */
+.filters.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+.filters.more-l { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+.filters.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+/* 資料還在載入：文字後面三個點輪流亮 */
+.loading::after { content: '…'; display: inline-block; animation: wfh-wait 1.2s ease-in-out infinite; }
+@keyframes wfh-wait { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .loading::after { animation: none; } .splash { transition: opacity .15s linear, visibility .15s; } }
+/* 載不到資料 */
+.load-err { margin: 4px 0 14px; padding: 16px 18px; background: #fff; border-radius: var(--r); box-shadow: var(--sh-s); text-align: center; font-size: 14px; line-height: 1.7; }
+.load-err p { margin: 0; }
+.load-err .more { margin-top: 12px; }
+.load-err .more:disabled { opacity: .5; }
+.near-go:disabled, .near-re:disabled { opacity: .6; }
+/* 開場畫面可以點一下跳過 */
+.splash { cursor: pointer; }
+/* 提示訊息太長時換行，不超出螢幕 */
+.toast { white-space: normal; width: max-content; max-width: calc(100vw - 32px); text-align: center; line-height: 1.5; }
+.park-cta.slim, .lost-form input, .lost-form select { min-height: 44px; }
+/* 體型對照：不是牠的那兩級只把圖調淡，字維持看得清楚 */
+.ruler .r { opacity: 1; }
+.ruler .r canvas { opacity: .5; }
+.ruler .r.on canvas { opacity: 1; }
